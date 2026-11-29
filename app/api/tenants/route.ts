@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server.ts';
+import { getWorkspaceDirectoryStats } from '@/lib/communities/workspace-directory-stats.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +15,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    const formattedTenants = (dbTenants || []).map((t: any) => ({
+    const directoryStats = await getWorkspaceDirectoryStats((dbTenants || []).map((t: any) => t.id));
+
+    const formattedTenants = (dbTenants || []).map((t: any) => {
+      const workspaceStats = directoryStats.get(t.id);
+      return ({
       id: t.id,
       name: t.name,
       slug: t.slug,
@@ -26,8 +31,10 @@ export async function GET(request: NextRequest) {
       allowedDomains: t.allowed_domains || [],
       isDiscoverable: Boolean(t.is_discoverable),
       createdAt: t.created_at,
-      memberCount: 1,
-    }));
+      memberCount: workspaceStats?.memberCount ?? 0,
+      hasActiveAdmin: workspaceStats?.hasActiveAdmin ?? false,
+      });
+    });
 
     return NextResponse.json({
       success: true,
