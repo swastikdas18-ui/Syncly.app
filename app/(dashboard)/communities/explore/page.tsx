@@ -3,7 +3,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useWorkspace } from '@/lib/context/WorkspaceContext.tsx';
-import { useTenant } from '@/lib/context/AuthContext.tsx';
 import { api } from '@/src/lib/api.ts';
 
 interface Community {
@@ -30,7 +29,6 @@ export default function ExploreCommunitiesPage() {
     membershipStatus,
     membershipError,
   } = useWorkspace();
-  const { activeTenant } = useTenant();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [switchError, setSwitchError] = useState<string | null>(null);
@@ -90,7 +88,7 @@ export default function ExploreCommunitiesPage() {
     }));
   }, [allCommunities]);
 
-  const activeWorkspaceId = activeTenant?.id || activeCommunity?.id || '';
+  const activeWorkspaceId = membershipStatus === 'success' ? activeCommunity?.id || '' : '';
   const joinedIds = useMemo(() => new Set(joinedCommunities.map(c => c.id)), [joinedCommunities]);
   const communitiesToDisplay = discoveredCommunities ?? initialCommunities;
 
