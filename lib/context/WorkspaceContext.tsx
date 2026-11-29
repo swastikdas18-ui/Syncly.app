@@ -212,14 +212,37 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialCom
 
         // Update active community: only select from verified active memberships
         const currentActiveId = activeCommunityRef.current?.id;
-        const matchingVerified = currentActiveId 
-          ? enrichedJoined.find((c) => c.id === currentActiveId) 
+        let storedPreferredIds: string[] = [];
+        if (typeof window !== 'undefined') {
+          try {
+            const cookieId = document.cookie.match(/(?:^|;\\s*)active_tenant_id=([^;]+)/)?.[1];
+            const workspaceJson = localStorage.getItem('syncly_workspace');
+            const workspacePreference = workspaceJson ? JSON.parse(workspaceJson) : null;
+            storedPreferredIds = [
+              currentActiveId,
+              cookieId ? decodeURIComponent(cookieId) : null,
+              localStorage.getItem('active_community_id'),
+              localStorage.getItem('active_tenant_id'),
+              typeof workspacePreference?.id === 'string' ? workspacePreference.id : null,
+            ].filter((value): value is string => Boolean(value));
+          } catch {
+            storedPreferredIds = currentActiveId ? [currentActiveId] : [];
+          }
+        }
+
+        // Browser preferences are untrusted hints only: select one only when it
+        // exactly matches a membership returned by the authoritative database query.
+        const preferredVerifiedId = storedPreferredIds.find((candidateId) =>
+          enrichedJoined.some((community) => community.id === candidateId)
+        );
+        const matchingVerified = preferredVerifiedId
+          ? enrichedJoined.find((community) => community.id === preferredVerifiedId)
           : null;
 
         if (matchingVerified) {
           syncActiveCommunity(matchingVerified);
         } else {
-          // If no previous active or previous active is no longer a verified membership, select first verified
+          // No stored preference is valid: select the first verified membership.
           syncActiveCommunity(enrichedJoined[0] || null);
         }
       } else if (resolvedMembershipResult.status === 'empty') {
