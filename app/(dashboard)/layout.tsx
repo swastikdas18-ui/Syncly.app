@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { useUser, useTenant } from '@/lib/context/AuthContext.tsx';
+import { useUser } from '@/lib/context/AuthContext.tsx';
 import { useWorkspace } from '@/lib/context/WorkspaceContext.tsx';
 import { Header } from '@/components/navigation/Header.tsx';
 import { Sidebar } from '@/components/navigation/Sidebar.tsx';
@@ -20,10 +20,10 @@ export default function DashboardLayout({
   const router = useRouter();
   const pathname = usePathname();
   const { user, profile, loading } = useUser();
-  const { activeTenant } = useTenant();
-  const { activeCommunity } = useWorkspace();
-  // WorkspaceContext is the current switcher source; AuthContext is retained as a verified fallback.
-  const activeWorkspace = activeCommunity || activeTenant;
+  const { activeCommunity, membershipStatus } = useWorkspace();
+  // The switcher, review modal, and API request must all use the same verified workspace.
+  // Never fall back to AuthContext's independently hydrated tenant when the switcher is unresolved.
+  const activeWorkspace = membershipStatus === 'success' ? activeCommunity : null;
   const activeWorkspaceId = activeWorkspace?.id || null;
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
@@ -31,13 +31,13 @@ export default function DashboardLayout({
   const [isJoinRequestsModalOpen, setIsJoinRequestsModalOpen] = useState(false);
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
 
-  // Resolve workspace role from verified active membership (fallback to profile)
-  const resolvedRole = activeCommunity?.userRole || (profile?.role as any) || 'employee';
+  // Workspace-scoped permissions come only from the verified membership for the selected workspace.
+  // Global profile.role is not a substitute for a membership role in a tenant.
+  const resolvedRole = activeWorkspace?.userRole || 'employee';
+  const hasVerifiedActiveWorkspace = membershipStatus === 'success' && Boolean(activeWorkspace?.id);
 
-  // Workspace creation policy: Admins and Owners can create workspaces; missing role or non-admin roles are restricted
-  const canCreateWorkspace = resolvedRole === 'admin' || resolvedRole === 'owner';
-  // The join-request API is restricted to owners and admins (not moderators/managers).
-  const canReviewJoinRequests = resolvedRole === 'admin' || resolvedRole === 'owner';
+  const canCreateWorkspace = hasVerifiedActiveWorkspace && (resolvedRole === 'admin' || resolvedRole === 'owner');
+  const canReviewJoinRequests = hasVerifiedActiveWorkspace && (resolvedRole === 'admin' || resolvedRole === 'owner');
 
   // Restore sidebar collapse state from localStorage
   useEffect(() => {
@@ -108,7 +108,7 @@ export default function DashboardLayout({
           fullName: profile.full_name || 'Member',
           headline: 'Corporate Team Member',
           role: (resolvedRole as any) || 'employee',
-          tenantId: profile.tenant_id || activeTenant?.id || '',
+          tenantId: activeWorkspace?.id || '',
           hasCompletedOnboarding: true,
         },
         token: 'auth-session',
@@ -121,7 +121,7 @@ export default function DashboardLayout({
         name: activeWorkspace.name,
         slug: activeWorkspace.slug || 'workspace',
         tagline: activeWorkspace.tagline || 'Corporate Workspace',
-        memberCount: (activeWorkspace as any).memberCount || 1,
+        memberCount: Number((activeWorkspace as any).memberCount ?? (activeWorkspace as any).members_count ?? 0),
         createdAt: (activeWorkspace as any).createdAt || (activeWorkspace as any).created_at || new Date().toISOString(),
         logoUrl: (activeWorkspace as any).logoUrl || (activeWorkspace as any).logo_url || undefined,
         allowedDomains: ((activeWorkspace as any).allowedDomains || (activeWorkspace as any).allowed_domains || []) as string[],
