@@ -545,7 +545,7 @@ export function useWorkspace() {
       myPresenceStatus: 'online' as PresenceUser['status'],
       updateMyPresence: () => {},
       switchCommunity: async () => ({ success: false, error: 'No workspace context' }),
-      joinCommunity: async () => ({ status: 'error', message: 'No workspace context' }),
+      joinCommunity: async () => ({ status: 'error', message: 'No workspace context', request: undefined }),
       batchJoin: async () => ({ success: false, joinedCount: 0, message: 'No workspace context' }),
       refreshMemberships: async () => {},
       isLoading: false,
