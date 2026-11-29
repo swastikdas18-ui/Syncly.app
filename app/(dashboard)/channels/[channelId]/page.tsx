@@ -8,6 +8,7 @@ import { useWorkspace } from '@/lib/context/WorkspaceContext.tsx';
 import { Channel } from '@/src/types.ts';
 import { api } from '@/src/lib/api.ts';
 import { Building2, Compass, PlusCircle, AlertCircle, RefreshCw, MessageSquare, ShieldAlert, Lock, Loader2 } from 'lucide-react';
+import { canManageWorkspaceChannels } from '@/lib/auth/permissions.ts';
 
 export default function ChannelDashboardPage() {
   const router = useRouter();
@@ -23,6 +24,7 @@ export default function ChannelDashboardPage() {
 
   const verifiedWorkspace = activeCommunity || activeTenant;
   const hasMembership = Boolean(verifiedWorkspace?.id);
+  const canManageChannels = canManageWorkspaceChannels(activeCommunity?.userRole);
 
   // Unified Membership Status across Auth & Workspace contexts
   const isMembershipLoading = authMemStatus === 'loading' || wsMemStatus === 'loading' || isWorkspaceLoading;
@@ -258,24 +260,30 @@ export default function ChannelDashboardPage() {
             This workspace does not have any discussion channels yet. Create the first channel to begin chatting with your team.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={async () => {
-            const newChan = await api.createChannel({
-              name: 'general',
-              description: 'Company-wide updates & watercooler',
-              isPrivate: false,
-            });
-            if (newChan) {
-              setChannels([newChan]);
-              setActiveChannel(newChan.id);
-            }
-          }}
-          className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium inline-flex items-center gap-2 transition-colors cursor-pointer shadow-sm"
-        >
-          <PlusCircle className="w-4 h-4" />
-          <span>Create #general Channel</span>
-        </button>
+{canManageChannels ? (
+          <button
+            type="button"
+            onClick={async () => {
+              const newChan = await api.createChannel({
+                name: 'general',
+                description: 'Company-wide updates & watercooler',
+                isPrivate: false,
+              });
+              if (newChan) {
+                setChannels([newChan]);
+                setActiveChannel(newChan.id);
+              }
+            }}
+            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium inline-flex items-center gap-2 transition-colors cursor-pointer shadow-sm"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>Create #general Channel</span>
+          </button>
+        ) : (
+          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+            Only workspace owners, admins, or moderators can create channels. Ask a workspace manager to add the first channel.
+          </p>
+        )}
       </div>
     );
   }

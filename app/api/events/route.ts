@@ -4,7 +4,46 @@ import { handleAuthErrors } from '@/lib/auth/guard.ts';
 import { createClient } from '@/lib/supabase/server.ts';
 import { createAndDispatchNotification } from '@/lib/notifications.ts';
 
+const VALID_CATEGORIES = new Set(['workshop', 'techtalk', 'all-hands', 'social']);
+
 export const dynamic = 'force-dynamic';
+
+function formatEventResponse(e: {
+  id: string;
+  tenant_id: string;
+  organizer_id: string;
+  title: string;
+  description?: string | null;
+  date: string;
+  time?: string | null;
+  location?: string | null;
+  category?: string | null;
+  rsvp_count?: number | null;
+  created_at: string;
+  organizerName: string;
+  organizerRole: string;
+  organizerAvatar?: string;
+}) {
+  return {
+    id: e.id,
+    tenantId: e.tenant_id,
+    organizerId: e.organizer_id,
+    organizerName: e.organizerName,
+    organizerRole: e.organizerRole,
+    organizerAvatar: e.organizerAvatar,
+    hostName: e.organizerName,
+    hostRole: e.organizerRole,
+    title: e.title,
+    description: e.description || '',
+    date: e.date,
+    time: e.time || '',
+    location: e.location || 'Virtual Stage',
+    category: e.category || 'all-hands',
+    rsvpCount: e.rsvp_count || 0,
+    hasRsvped: false,
+    createdAt: e.created_at,
+  };
+}
 
 export async function GET(request: NextRequest) {
   const auth = await getVerifiedAuthContext(request);
@@ -43,21 +82,24 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Failed to fetch events: ' + error.message }, { status: 500 });
   }
 
-  const events = (dbEvents || []).map((e: any) => ({
-    id: e.id,
-    tenantId: e.tenant_id,
-    organizerId: e.organizer_id,
-    organizerName: e.profiles?.full_name || 'Team Member',
-    organizerAvatar: e.profiles?.avatar_url || undefined,
-    title: e.title,
-    description: e.description || '',
-    date: e.date,
-    time: e.time || '',
-    location: e.location || 'Virtual Stage',
-    category: e.category || 'all-hands',
-    rsvpCount: e.rsvp_count || 0,
-    createdAt: e.created_at,
-  }));
+  const events = (dbEvents || []).map((e: any) =>
+    formatEventResponse({
+      id: e.id,
+      tenant_id: e.tenant_id,
+      organizer_id: e.organizer_id,
+      title: e.title,
+      description: e.description,
+      date: e.date,
+      time: e.time,
+      location: e.location,
+      category: e.category,
+      rsvp_count: e.rsvp_count,
+      created_at: e.created_at,
+      organizerName: e.profiles?.full_name || 'Team Member',
+      organizerRole: e.profiles?.role || 'member',
+      organizerAvatar: e.profiles?.avatar_url || undefined,
+    })
+  );
 
   return NextResponse.json({
     success: true,
@@ -80,8 +122,27 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { title, description, date, time, location, category } = body;
 
-    if (!title || !date) {
-      return NextResponse.json({ error: 'Title and date are required.' }, { status: 400 });
+    const cleanTitle = typeof title === 'string' ? title.trim() : '';
+    const cleanDate = typeof date === 'string' ? date.trim() : '';
+    const cleanTime = typeof time === 'string' ? time.trim() : '';
+    const cleanDescription = typeof description === 'string' ? description.trim() : '';
+    const cleanLocation = typeof location === 'string' && location.trim() ? location.trim() : 'Virtual Stage';
+    const cleanCategory = category === undefined || category === '' ? 'all-hands' : category;
+
+    if (!cleanTitle || cleanTitle.length > 120) {
+      return NextResponse.json({ error: 'Title is required and must be 120 characters or fewer.' }, { status: 400 });
+    }
+
+    if (!cleanDate || !/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+      return NextResponse.json({ error: 'A valid date in YYYY-MM-DD format is required.' }, { status: 400 });
+    }
+
+    if (cleanTime && !/^\d{2}:\d{2}(:\d{2})?$/.test(cleanTime) && cleanTime.length > 32) {
+      return NextResponse.json({ error: 'Invalid time format.' }, { status: 400 });
+    }
+
+    if (typeof cleanCategory !== 'string' || !VALID_CATEGORIES.has(cleanCategory)) {
+      return NextResponse.json({ error: 'Invalid event category.' }, { status: 400 });
     }
 
     const supabase = await createClient(request);
@@ -90,12 +151,12 @@ export async function POST(request: NextRequest) {
       .insert({
         tenant_id: tenantId,
         organizer_id: auth.userId,
-        title: title.trim(),
-        description: (description || '').trim(),
-        date: date.trim(),
-        time: (time || '').trim(),
-        location: (location || 'Virtual Stage').trim(),
-        category: category || 'all-hands',
+        title: cleanTitle,
+        description: cleanDescription,
+        date: cleanDate,
+        time: cleanTime,
+        location: cleanLocation,
+        category: cleanCategory,
         rsvp_count: 1,
       })
       .select(`
@@ -145,21 +206,27 @@ export async function POST(request: NextRequest) {
       }
     })();
 
+    const organizerName = auth.fullName || auth.profile?.full_name || 'Team Member';
+    const organizerRole = auth.role || auth.profile?.role || 'member';
+
     return NextResponse.json({
       success: true,
-      data: {
+      data: formatEventResponse({
         id: newEvent.id,
-        tenantId: newEvent.tenant_id,
-        organizerId: newEvent.organizer_id,
+        tenant_id: newEvent.tenant_id,
+        organizer_id: newEvent.organizer_id,
         title: newEvent.title,
         description: newEvent.description,
         date: newEvent.date,
         time: newEvent.time,
         location: newEvent.location,
         category: newEvent.category,
-        rsvpCount: newEvent.rsvp_count,
-        createdAt: newEvent.created_at,
-      },
+        rsvp_count: newEvent.rsvp_count,
+        created_at: newEvent.created_at,
+        organizerName,
+        organizerRole,
+        organizerAvatar: auth.profile?.avatar_url || undefined,
+      }),
     }, { status: 201 });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Malformed request payload.' }, { status: 400 });

@@ -9,6 +9,36 @@ export type Json =
 export interface Database {
   public: {
     Tables: {
+      contact_inquiries: {
+        Row: {
+          id: string;
+          name: string;
+          email: string;
+          subject: string;
+          message: string;
+          status: 'new' | 'in_review' | 'closed';
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          email: string;
+          subject?: string;
+          message: string;
+          status?: 'new' | 'in_review' | 'closed';
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          email?: string;
+          subject?: string;
+          message?: string;
+          status?: 'new' | 'in_review' | 'closed';
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       community_join_requests: {
         Row: {
           id: string;

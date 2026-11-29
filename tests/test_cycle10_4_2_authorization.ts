@@ -1,6 +1,7 @@
 import assert from 'assert';
 import { NextRequest } from 'next/server';
 import * as serverSupabaseModule from '../lib/supabase/server.ts';
+import * as adminSupabaseModule from '../lib/supabase/admin.ts';
 
 // Import route handlers to test real route execution
 import { GET as getNotifications } from '../app/api/notifications/route.ts';
@@ -436,20 +437,20 @@ async function run() {
      * 3. COMMUNITY REQUESTS TESTS (app/api/communities/[id]/requests)
      * ------------------------------------------------------------- */
     await test('14. Community requests: Admin access succeeds with 200', async () => {
-      serverSupabaseModule.__setClientFactoryOverride(() =>
-        createMockSupabase({
-          authUser: { id: TEST_USER_ID, email: 'admin@acme.com' },
-          membershipsData: [
-            { community_id: ACME_TENANT_ID, role: 'admin', user_id: TEST_USER_ID },
-          ],
-          requestsData: [
-            { id: TEST_REQUEST_ID, community_id: ACME_TENANT_ID, user_id: 'user-2', status: 'pending' },
-          ],
-          requesterProfilesData: [
-            { id: 'user-2', email: 'applicant@acme.com', full_name: 'Applicant One' },
-          ],
-        })
-      );
+      const mockClient = createMockSupabase({
+        authUser: { id: TEST_USER_ID, email: 'admin@acme.com' },
+        membershipsData: [
+          { community_id: ACME_TENANT_ID, role: 'admin', user_id: TEST_USER_ID },
+        ],
+        requestsData: [
+          { id: TEST_REQUEST_ID, community_id: ACME_TENANT_ID, user_id: 'user-2', status: 'pending' },
+        ],
+        requesterProfilesData: [
+          { id: 'user-2', email: 'applicant@acme.com', full_name: 'Applicant One' },
+        ],
+      });
+      serverSupabaseModule.__setClientFactoryOverride(() => mockClient);
+      adminSupabaseModule.__setAdminClientFactoryOverride(() => mockClient);
 
       const req = new NextRequest(`http://localhost:3000/api/communities/${ACME_TENANT_ID}/requests`);
       const res = await getCommunityRequests(req, { params: Promise.resolve({ id: ACME_TENANT_ID }) });
@@ -493,18 +494,18 @@ async function run() {
     });
 
     await test('17. Community requests: Requester profile lookup failure fails closed with 500', async () => {
-      serverSupabaseModule.__setClientFactoryOverride(() =>
-        createMockSupabase({
-          authUser: { id: TEST_USER_ID, email: 'admin@acme.com' },
-          membershipsData: [
-            { community_id: ACME_TENANT_ID, role: 'admin', user_id: TEST_USER_ID },
-          ],
-          requestsData: [
-            { id: TEST_REQUEST_ID, community_id: ACME_TENANT_ID, user_id: 'user-2', status: 'pending' },
-          ],
-          requesterProfilesError: { message: 'Database read error on profiles table' },
-        })
-      );
+      const mockClient = createMockSupabase({
+        authUser: { id: TEST_USER_ID, email: 'admin@acme.com' },
+        membershipsData: [
+          { community_id: ACME_TENANT_ID, role: 'admin', user_id: TEST_USER_ID },
+        ],
+        requestsData: [
+          { id: TEST_REQUEST_ID, community_id: ACME_TENANT_ID, user_id: 'user-2', status: 'pending' },
+        ],
+        requesterProfilesError: { message: 'Database read error on profiles table' },
+      });
+      serverSupabaseModule.__setClientFactoryOverride(() => mockClient);
+      adminSupabaseModule.__setAdminClientFactoryOverride(() => mockClient);
 
       const req = new NextRequest(`http://localhost:3000/api/communities/${ACME_TENANT_ID}/requests`);
       const res = await getCommunityRequests(req, { params: Promise.resolve({ id: ACME_TENANT_ID }) });

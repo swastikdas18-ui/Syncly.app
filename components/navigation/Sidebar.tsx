@@ -37,7 +37,7 @@ export function Sidebar({
   isCollapsed,
   onToggleCollapse,
   unreadChatCount = 0,
-  unreadNotifsCount = 2,
+  unreadNotifsCount = 0,
   pendingRequestsCount = 0,
   onOpenCreateCommunity,
   onOpenJoinRequests,
