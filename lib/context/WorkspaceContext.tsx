@@ -215,7 +215,11 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialCom
         let storedPreferredIds: string[] = [];
         if (typeof window !== 'undefined') {
           try {
-            const cookieId = document.cookie.match(/(?:^|;\\s*)active_tenant_id=([^;]+)/)?.[1];
+            const activeTenantCookie = document.cookie
+              .split(';')
+              .map((part) => part.trim())
+              .find((part) => part.startsWith('active_tenant_id='));
+            const cookieId = activeTenantCookie?.slice('active_tenant_id='.length);
             const workspaceJson = localStorage.getItem('syncly_workspace');
             const workspacePreference = workspaceJson ? JSON.parse(workspaceJson) : null;
             storedPreferredIds = [
