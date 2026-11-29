@@ -5,11 +5,11 @@ import { AuthProvider } from '@/lib/context/AuthContext';
 import { WorkspaceProvider } from '@/lib/context/WorkspaceContext';
 
 export const metadata: Metadata = {
-  title: 'Syncly — Multi-Tenant Corporate Communication & Chat Platform',
-  description: 'Enterprise multi-tenant corporate hub with company feeds, drag-and-drop media uploads, real-time channel chat, and verified tenant isolation.',
+  title: 'Syncly — Communication organized around your team',
+  description: 'Bring company updates, team conversations, people and shared events into one organized workspace with Syncly.',
   openGraph: {
-    title: 'Syncly — Multi-Tenant Corporate Communication & Chat Platform',
-    description: 'Enterprise multi-tenant corporate hub with company feeds, drag-and-drop media uploads, real-time channel chat, and verified tenant isolation.',
+    title: 'Syncly — Communication organized around your team',
+    description: 'Bring company updates, team conversations, people and shared events into one organized workspace with Syncly.',
     type: 'website',
   },
 };
@@ -17,9 +17,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
   viewportFit: 'cover',
-  themeColor: '#0a0f1d',
+  themeColor: '#0b1011',
 };
 
 export default function RootLayout({
