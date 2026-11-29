@@ -40,6 +40,7 @@ export default function ExploreCommunitiesPage() {
     message: string;
   } | null>(null);
   const [discoveredCommunities, setDiscoveredCommunities] = useState<Community[] | null>(null);
+  const [isDiscoveryLoading, setIsDiscoveryLoading] = useState(true);
 
   // Use the discovery endpoint as the canonical card source. It returns the same
   // workspace IDs plus the caller's pending-request state, so a reload does not
@@ -64,6 +65,8 @@ export default function ExploreCommunitiesPage() {
         }
       } catch (error) {
         console.warn('[Explore] Could not load enriched workspace discovery state:', error);
+      } finally {
+        if (!cancelled) setIsDiscoveryLoading(false);
       }
     };
     void loadDiscoverableWorkspaces();
@@ -260,6 +263,10 @@ export default function ExploreCommunitiesPage() {
                     >
                       Switch to Workspace
                     </button>
+                  ) : isDiscoveryLoading ? (
+                    <span className="text-xs px-3 py-1.5 rounded-lg bg-zinc-800 text-zinc-400 font-medium">
+                      Verifying Workspace…
+                    </span>
                   ) : isPending ? (
                     <span
                       aria-label="Join request pending administrator review"
