@@ -72,29 +72,14 @@ export async function POST(
     }
 
     const body = await request.json().catch(() => ({}));
-    const { message } = body;
+    const { message, expectedSlug, expectedName } = body;
 
     const supabase = await createClient(request);
-
-    // 3. Check for existing active membership
-    const { data: existingMembership } = await supabase
-      .from('memberships')
-      .select('id, role')
-      .eq('user_id', auth.userId)
-      .eq('community_id', communityId)
-      .maybeSingle();
-
-    if (existingMembership) {
-      return NextResponse.json({
-        error: 'Conflict. You are already an active member of this community.',
-        status: 'joined',
-      }, { status: 409 });
-    }
 
     // 4. Fetch community settings
     const { data: tenantData, error: tErr } = await supabase
       .from('tenants')
-      .select('id, name, allowed_domains, requires_approval')
+      .select('id, name, slug, allowed_domains, requires_approval')
       .eq('id', communityId)
       .maybeSingle();
 
@@ -105,9 +90,42 @@ export async function POST(
     const tData = tenantData as {
       id: string;
       name: string;
+      slug: string;
       allowed_domains?: string[] | null;
       requires_approval?: boolean | null;
     };
+
+    // Defend against a stale/mismatched Explore card sending another workspace's ID.
+    // The caller supplies the slug/name rendered by the card; the server verifies
+    // those values against the authoritative tenant row before creating a request.
+    if (
+      (typeof expectedSlug === 'string' && expectedSlug.trim() && expectedSlug.trim().toLowerCase() !== tData.slug.toLowerCase()) ||
+      (typeof expectedName === 'string' && expectedName.trim() && expectedName.trim().toLowerCase() !== tData.name.toLowerCase())
+    ) {
+      return NextResponse.json({
+        success: false,
+        status: 'identity_mismatch',
+        code: 'WORKSPACE_IDENTITY_MISMATCH',
+        error: 'The workspace details changed or no longer match this card. Refresh Explore and try again.',
+      }, { status: 409 });
+    }
+
+    // 3. Check for existing active membership only after validating the card identity.
+    const { data: existingMembership } = await supabase
+      .from('memberships')
+      .select('id, role')
+      .eq('user_id', auth.userId)
+      .eq('community_id', communityId)
+      .maybeSingle();
+
+    if (existingMembership) {
+      return NextResponse.json({
+        success: true,
+        status: 'joined',
+        message: 'You are already an active member of this workspace.',
+        tenantId: communityId,
+      }, { status: 200 });
+    }
 
     const email = auth.email;
     const domain = email.split('@')[1]?.toLowerCase();
@@ -159,12 +177,14 @@ export async function POST(
       .maybeSingle();
 
     if (existingRequest) {
-      const reqInfo = existingRequest as { id: string; status: string };
+      // Idempotent response: an existing pending request is the desired end state,
+      // not an application error. This keeps repeat clicks/retries from looking broken.
       return NextResponse.json({
-        error: 'Conflict. You already have a pending join request awaiting administrator review.',
+        success: true,
         status: 'pending',
-        requestId: reqInfo.id,
-      }, { status: 409 });
+        message: 'Your join request is already pending administrator review.',
+        request: existingRequest,
+      }, { status: 200 });
     }
 
     // 7. Persist new pending join request
@@ -183,10 +203,23 @@ export async function POST(
 
     if (reqError) {
       if (reqError.code === '23505') {
-        return NextResponse.json({
-          error: 'Conflict. A pending join request already exists for this workspace.',
-          status: 'pending',
-        }, { status: 409 });
+        // Another request may have been inserted concurrently after our pre-check.
+        const { data: racedRequest } = await adminClient
+          .from('community_join_requests')
+          .select('id, status, created_at')
+          .eq('user_id', auth.userId)
+          .eq('community_id', communityId)
+          .eq('status', 'pending')
+          .maybeSingle();
+
+        if (racedRequest) {
+          return NextResponse.json({
+            success: true,
+            status: 'pending',
+            message: 'Your join request is already pending administrator review.',
+            request: racedRequest,
+          }, { status: 200 });
+        }
       }
       return NextResponse.json({ error: 'Failed to queue join request.' }, { status: 500 });
     }

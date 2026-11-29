@@ -44,6 +44,9 @@ def run_tests():
     with open('src/lib/api.ts', 'r', encoding='utf-8') as f:
         api_src = f.read()
 
+    with open('app/(dashboard)/communities/explore/page.tsx', 'r', encoding='utf-8') as f:
+        explore_src = f.read()
+
     # --- PHASE 1: SQL Function Hardening & Atomic Transaction Guarantees ---
 
     check(
@@ -227,6 +230,52 @@ def run_tests():
         "if (!res.ok)" in api_src and
         "return { success: false, message: json.error || json.message || 'Review failed' };" in api_src,
         "HTTP errors accurately result in success: false"
+    )
+
+    check(
+        "JOIN-UX-01",
+        "STATIC_SOURCE_ASSERTION",
+        "Existing pending join requests are returned as idempotent successful pending state",
+        "success: true" in join_src and "status: 'pending'" in join_src and
+        "already pending administrator review" in join_src and "}, { status: 200 });" in join_src,
+        "Retrying a pending request no longer surfaces an avoidable HTTP 409"
+    )
+
+    check(
+        "JOIN-UX-02",
+        "STATIC_SOURCE_ASSERTION",
+        "Join route rejects a workspace ID that does not match the Explore card identity",
+        "expectedSlug" in join_src and "expectedName" in join_src and
+        "WORKSPACE_IDENTITY_MISMATCH" in join_src and
+        join_src.index("WORKSPACE_IDENTITY_MISMATCH") > join_src.index("Fetch community settings"),
+        "Rejects stale card identity before checking membership or creating a request"
+    )
+
+    check(
+        "JOIN-UX-03",
+        "STATIC_SOURCE_ASSERTION",
+        "Explore cards load persisted pending-request state from community discovery",
+        "api.searchCommunities()" in explore_src and
+        "hasPendingRequest: Boolean(t.hasPendingRequest)" in explore_src and
+        "Request Pending" in explore_src,
+        "Pending state survives page reload"
+    )
+
+    check(
+        "JOIN-UX-04",
+        "STATIC_SOURCE_ASSERTION",
+        "Explore sends the displayed workspace slug/name with the selected workspace ID",
+        "expectedSlug: community.slug" in explore_src and
+        "expectedName: community.name" in explore_src,
+        "Server can verify that selected card ID and displayed label refer to the same tenant"
+    )
+
+    check(
+        "JOIN-UX-05",
+        "STATIC_SOURCE_ASSERTION",
+        "Network errors are not misreported as successful pending join requests",
+        "return { success: false, status: 'error'" in api_src,
+        "Only server-confirmed pending responses produce Request Pending UI"
     )
 
     # --- PHASE 4: Simulated Unit Contract Tests ---

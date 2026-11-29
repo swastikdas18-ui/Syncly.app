@@ -254,8 +254,21 @@ class SynclyApiClient {
 
   public async joinCommunity(
     communityId: string,
-    options: { message?: string; userEmail?: string; userName?: string }
-  ): Promise<{ success: boolean; status: 'joined' | 'pending' | 'already_requested'; message: string; tenant?: Tenant }> {
+    options: {
+      message?: string;
+      userEmail?: string;
+      userName?: string;
+      expectedSlug?: string;
+      expectedName?: string;
+    }
+  ): Promise<{
+    success: boolean;
+    status: string;
+    message?: string;
+    error?: string;
+    request?: { id: string; status: string; created_at?: string };
+    tenant?: Tenant;
+  }> {
     try {
       const res = await fetch(`/api/communities/${communityId}/join`, {
         method: 'POST',
@@ -266,7 +279,7 @@ class SynclyApiClient {
       return json;
     } catch (e: any) {
       console.error('API joinCommunity error:', e);
-      return { success: false, status: 'pending', message: e.message || 'Error joining community' };
+      return { success: false, status: 'error', message: e.message || 'Error joining community' };
     }
   }
 
