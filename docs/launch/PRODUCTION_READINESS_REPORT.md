@@ -14,7 +14,7 @@ Syncly's release branch contains the demo cleanup, product-facing page work, nav
 
 The corrected implementation now writes contact submissions to a dedicated `public.contact_inquiries` table. The migration has been applied to the live Supabase project. The table has Row-Level Security enabled; anonymous and ordinary authenticated roles have no table-level read or write privileges, while the server-side service role can insert submissions.
 
-**Release recommendation: NOT READY FOR PRODUCTION MERGE YET.** The final contact implementation, database migration, type update, privacy/terms copy changes, and smoke-test adjustment were committed after the previous verification run. The complete lint, typecheck, test suite, build, and positive contact-persistence workflow must be rerun against the current branch before merging.
+**Release recommendation: NOT READY FOR PRODUCTION MERGE YET.** Automated checks on the current release branch (`npm run lint`, `npm run typecheck`, `npm test`, `14/14` TypeScript integration suites, `npm run build`, and unauthenticated/public Playwright checks) have passed. However, live authenticated two-user E2E workflows, positive staging contact persistence, Vercel SSO preview verification, and legal/operator sign-offs remain open before merging.
 
 ---
 
@@ -54,8 +54,8 @@ Executed against `launch/production-readiness` after the final code fixes (with 
 | Lint | `npm run lint` | `0` | 0 errors, 0 warnings |
 | Typecheck | `npm run typecheck` | `0` | 0 TypeScript errors |
 | Python Contract Suites | `npm test` | `0` | 3 suites passed (30/30 atomic workspace, 44/44 join request, 27/27 reaction integrity) |
-| TypeScript Integration Runner | `npx tsx scripts/run_all_ts_tests.ts` | `0` | 13/13 suite files passed, 0 failed |
-| Production Build | `npm run build` | `0` | Compiled in 1.9s; 44 routes generated |
+| TypeScript Integration Runner | `npx tsx scripts/run_all_ts_tests.ts` | `0` | 14/14 suite files passed, 0 failed (including `test_events_workflow.ts`) |
+| Production Build | `npm run build` | `0` | Compiled in 2.2s; 44 routes generated |
 | Playwright Browser & Endpoint Suite | `python .../pw_verify.py` against `next start` | `0` | 28/28 viewport×route checks (1440px, 1366px, 768px, 390px × 7 public/auth routes): 0 console errors, 0 page errors, 0 failed requests, 0 horizontal overflows, 0 broken images; `/robots.txt` 200; `/sitemap.xml` 200; `/api/auth/demo-login` & `/api/auth/login` 410; `/api/contact` validation 400; `/feed` unauthenticated redirect to `/login?redirect=%2Ffeed` |
 
 ### TypeScript suite count clarification
@@ -105,12 +105,17 @@ These changes still require a fresh lint/typecheck/test/build run.
 ## 6. Required Release Gate
 
 Completed on `launch/production-readiness`:
-- `npm run lint`, `npm run typecheck`, `npm test`, `npx tsx scripts/run_all_ts_tests.ts`, `npm run build`, and Playwright public/auth browser verification against local `next start`.
+- `npm run lint`, `npm run typecheck`, `npm test` (3 Python contract suites), `npx tsx scripts/run_all_ts_tests.ts` (`14/14` suites), `npm run build` (`44` routes), and Playwright public/unauthenticated browser verification against local `next start` (`28/28` viewport×route checks).
 
 Still required before merging to `main`:
-1. Verify positive contact persistence in staging; do not create a permanent synthetic contact record in production.
-2. Perform authenticated multi-user browser checks (two real accounts) for feed/image upload persistence across reload, realtime chat delivery, notifications, and workspace isolation.
-3. Verify the Vercel preview deployment for PR #13 (requires Vercel SSO browser session) and confirm Upstash + production environment variables in Vercel.
-4. Review the privacy policy and terms with the actual service operator and legal adviser (company legal name, registered address, jurisdiction, support email, and retention periods).
+1. **Staging positive contact persistence:** Submit a controlled inquiry against staging, verify the row in `public.contact_inquiries`, and remove the test record. (Do not claim contact persistence passed until this staging check is verified.)
+2. **Authenticated two-user E2E workflows:** Run live browser verification with two real accounts for:
+   - Feed image upload and reload persistence.
+   - Chat delivery between two users.
+   - Notifications and read state.
+   - Event creation and retrieval.
+   - Cross-workspace isolation.
+3. **Vercel preview & env check:** Sign in to Vercel SSO in a browser to verify the PR #13 preview deployment reaches `READY`, and confirm Upstash + Supabase production environment variables.
+4. **Legal & operator review:** Confirm legal entity name, registered address, jurisdiction, support email, and data retention periods on `/privacy` and `/terms`.
 
-**Final verdict: NOT READY FOR RELEASE until the authenticated multi-user E2E checks, Vercel preview SSO check, and operator/legal sign-offs above are completed.**
+**Final verdict: NOT READY FOR RELEASE until the authenticated two-user E2E checks, staging contact persistence check, Vercel preview SSO check, and operator/legal sign-offs above are completed.**

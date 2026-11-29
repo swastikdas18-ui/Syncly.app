@@ -69,8 +69,16 @@ export function EventsView({ currentTenant }: EventsViewProps) {
 
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim() || !newDate.trim() || isSubmitting) {
-      setSubmitError('Event title and date are required.');
+    if (isSubmitting) return;
+
+    const trimmedTitle = newTitle.trim();
+    const trimmedDate = newDate.trim();
+    if (!trimmedTitle || trimmedTitle.length > 120) {
+      setSubmitError('Event title is required (120 characters or fewer).');
+      return;
+    }
+    if (!trimmedDate || !/^\d{4}-\d{2}-\d{2}$/.test(trimmedDate)) {
+      setSubmitError('Please select a valid event date.');
       return;
     }
 
@@ -85,9 +93,9 @@ export function EventsView({ currentTenant }: EventsViewProps) {
           'x-tenant-id': currentTenant.id,
         },
         body: JSON.stringify({
-          title: newTitle.trim(),
+          title: trimmedTitle,
           description: newDescription.trim(),
-          date: newDate.trim(),
+          date: trimmedDate,
           time: newTime.trim(),
           location: newLocation.trim() || 'Virtual Stage',
           category: newCategory,
@@ -100,7 +108,8 @@ export function EventsView({ currentTenant }: EventsViewProps) {
 
       const created: EventItem = {
         ...payload.data,
-        hostName: payload.data.organizerName || 'Team Member',
+        hostName: payload.data.hostName || payload.data.organizerName || 'Team Member',
+        hostRole: payload.data.hostRole || payload.data.organizerRole || 'member',
       };
       setEvents((prev) => [created, ...prev]);
       setNewTitle('');
@@ -174,29 +183,40 @@ export function EventsView({ currentTenant }: EventsViewProps) {
                 {submitError}
               </div>
             )}
-            <input
-              type="text"
-              required
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Event title (e.g. Q4 Engineering All-Hands)"
-              className="sm:col-span-2 px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-            />
-            <input
-              type="text"
-              required
-              value={newDate}
-              onChange={(e) => setNewDate(e.target.value)}
-              placeholder="Date (e.g. Dec 12, 2026)"
-              className="px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-            />
-            <input
-              type="text"
-              value={newTime}
-              onChange={(e) => setNewTime(e.target.value)}
-              placeholder="Time (e.g. 10:00 AM UTC)"
-              className="px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-            />
+            <div className="sm:col-span-2">
+              <label htmlFor="event-title" className="sr-only">Event title</label>
+              <input
+                id="event-title"
+                type="text"
+                required
+                maxLength={120}
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="Event title (e.g. Q4 Engineering All-Hands)"
+                className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+            <div>
+              <label htmlFor="event-date" className="block text-[11px] font-medium text-slate-400 mb-1">Date</label>
+              <input
+                id="event-date"
+                type="date"
+                required
+                value={newDate}
+                onChange={(e) => setNewDate(e.target.value)}
+                className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-xl text-slate-100 focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+            <div>
+              <label htmlFor="event-time" className="block text-[11px] font-medium text-slate-400 mb-1">Time (optional)</label>
+              <input
+                id="event-time"
+                type="time"
+                value={newTime}
+                onChange={(e) => setNewTime(e.target.value)}
+                className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-xl text-slate-100 focus:outline-none focus:border-indigo-500"
+              />
+            </div>
             <input
               type="text"
               value={newLocation}
@@ -291,7 +311,7 @@ export function EventsView({ currentTenant }: EventsViewProps) {
                     {getCategoryBadge(event.category)}
                     <span className="text-xs text-slate-400 flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5 text-slate-500" />
-                      {event.date} • {event.time}
+                      {event.date}{event.time ? ` • ${event.time}` : ''}
                     </span>
                     <span className="text-xs text-slate-400 flex items-center gap-1">
                       <MapPin className="w-3.5 h-3.5 text-slate-500" />
@@ -310,7 +330,7 @@ export function EventsView({ currentTenant }: EventsViewProps) {
                   <div className="pt-2 flex items-center gap-4 text-xs text-slate-400">
                     <span className="flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-blue-400" />
-                      Host: <strong className="text-slate-200 font-medium">{event.hostName}</strong> ({event.hostRole})
+                      Host: <strong className="text-slate-200 font-medium">{event.hostName || (event as any).organizerName || 'Team Member'}</strong> ({event.hostRole || (event as any).organizerRole || 'member'})
                     </span>
                     <span className="flex items-center gap-1 text-slate-400">
                       <Users className="w-3.5 h-3.5 text-slate-500" />
