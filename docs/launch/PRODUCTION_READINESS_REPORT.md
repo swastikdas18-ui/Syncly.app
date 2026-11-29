@@ -45,18 +45,18 @@ Contact submissions are stored privately through the server-side service client.
 
 ---
 
-## 3. Previous Verification Run — Historical Evidence Only
+## 3. Current Branch Verification Results
 
-The following results were reported from the local clean worktree at commit `0d56518`. They predate the latest contact persistence, database type, legal copy, and smoke-test changes. They must not be treated as verification of the current branch head.
+Executed against `launch/production-readiness` after the final code fixes (with `NODE_ENV` unset for Next.js production build):
 
-| Check | Previous reported result | Current release status |
-| :--- | :--- | :--- |
-| `npm run lint` | 0 errors, 0 warnings | Re-run required |
-| `npm run typecheck` | 0 TypeScript errors | Re-run required |
-| `npm test` | 101/101 reported checks passed | Re-run required |
-| TypeScript integration runner | 13/13 suite files passed | Re-run required |
-| `npm run build` | Successful, 44 routes reported | Re-run required |
-| Browser/endpoint smoke | 25/25 reported checks passed | Re-run required |
+| Check | Command | Exit Code | Verified Result |
+| :--- | :--- | :---: | :--- |
+| Lint | `npm run lint` | `0` | 0 errors, 0 warnings |
+| Typecheck | `npm run typecheck` | `0` | 0 TypeScript errors |
+| Python Contract Suites | `npm test` | `0` | 3 suites passed (30/30 atomic workspace, 44/44 join request, 27/27 reaction integrity) |
+| TypeScript Integration Runner | `npx tsx scripts/run_all_ts_tests.ts` | `0` | 13/13 suite files passed, 0 failed |
+| Production Build | `npm run build` | `0` | Compiled in 1.9s; 44 routes generated |
+| Playwright Browser & Endpoint Suite | `python .../pw_verify.py` against `next start` | `0` | 28/28 viewport×route checks (1440px, 1366px, 768px, 390px × 7 public/auth routes): 0 console errors, 0 page errors, 0 failed requests, 0 horizontal overflows, 0 broken images; `/robots.txt` 200; `/sitemap.xml` 200; `/api/auth/demo-login` & `/api/auth/login` 410; `/api/contact` validation 400; `/feed` unauthenticated redirect to `/login?redirect=%2Ffeed` |
 
 ### TypeScript suite count clarification
 
@@ -104,14 +104,13 @@ These changes still require a fresh lint/typecheck/test/build run.
 
 ## 6. Required Release Gate
 
-Before merging to `main`:
+Completed on `launch/production-readiness`:
+- `npm run lint`, `npm run typecheck`, `npm test`, `npx tsx scripts/run_all_ts_tests.ts`, `npm run build`, and Playwright public/auth browser verification against local `next start`.
 
-1. Run `npm run lint`, `npm run typecheck`, `npm test`, all TypeScript integration tests and `npm run build` on the current release branch.
-2. Execute the browser regression suite against the new production build.
-3. Verify positive contact persistence in staging; do not create a permanent synthetic contact record in production.
-4. Perform authenticated multi-user checks for feed/media, messaging, notifications and workspace isolation.
-5. Review the privacy policy and terms with the actual service operator and appropriate legal adviser.
-6. Confirm Upstash and all production environment variables in Vercel.
-7. Create/review the pull request and inspect its final diff before merge.
+Still required before merging to `main`:
+1. Verify positive contact persistence in staging; do not create a permanent synthetic contact record in production.
+2. Perform authenticated multi-user browser checks (two real accounts) for feed/image upload persistence across reload, realtime chat delivery, notifications, and workspace isolation.
+3. Verify the Vercel preview deployment for PR #13 (requires Vercel SSO browser session) and confirm Upstash + production environment variables in Vercel.
+4. Review the privacy policy and terms with the actual service operator and legal adviser (company legal name, registered address, jurisdiction, support email, and retention periods).
 
-**Final verdict: NOT READY FOR RELEASE until the current branch has passed the new verification run and the operational/legal launch requirements above are addressed.**
+**Final verdict: NOT READY FOR RELEASE until the authenticated multi-user E2E checks, Vercel preview SSO check, and operator/legal sign-offs above are completed.**
