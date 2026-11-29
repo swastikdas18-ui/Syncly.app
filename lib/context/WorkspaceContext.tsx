@@ -23,7 +23,10 @@ interface WorkspaceContextType {
   myPresenceStatus: PresenceUser['status'];
   updateMyPresence: (status: PresenceUser['status'], currentChannelName?: string | null) => void;
   switchCommunity: (communityId: string) => Promise<{ success: boolean; error?: string }>;
-  joinCommunity: (communityId: string, options?: { message?: string }) => Promise<{ status: string; message: string; tenant?: Tenant }>;
+  joinCommunity: (
+    communityId: string,
+    options?: { message?: string; expectedSlug?: string; expectedName?: string }
+  ) => Promise<{ status: string; message: string; request?: { id: string; status: string }; tenant?: Tenant }>;
   batchJoin: (communityIds: string[]) => Promise<{ success: boolean; joinedCount: number; message: string }>;
   refreshMemberships: () => Promise<void>;
   isLoading: boolean;
@@ -484,7 +487,10 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialCom
     }
   }, [joinedCommunities, syncActiveCommunity, refreshMemberships]);
 
-  const joinCommunity = useCallback(async (communityId: string, options?: { message?: string }) => {
+  const joinCommunity = useCallback(async (
+    communityId: string,
+    options?: { message?: string; expectedSlug?: string; expectedName?: string }
+  ) => {
     const res = await api.joinCommunity(communityId, options || {});
     // The join API returns tenantId (not a nested tenant object). Refresh for every
     // joined response, including HTTP 409 "already a member", so stale UI state is repaired.
