@@ -76,21 +76,6 @@ export async function POST(
 
     const supabase = await createClient(request);
 
-    // 3. Check for existing active membership
-    const { data: existingMembership } = await supabase
-      .from('memberships')
-      .select('id, role')
-      .eq('user_id', auth.userId)
-      .eq('community_id', communityId)
-      .maybeSingle();
-
-    if (existingMembership) {
-      return NextResponse.json({
-        error: 'Conflict. You are already an active member of this community.',
-        status: 'joined',
-      }, { status: 409 });
-    }
-
     // 4. Fetch community settings
     const { data: tenantData, error: tErr } = await supabase
       .from('tenants')
@@ -123,6 +108,23 @@ export async function POST(
         code: 'WORKSPACE_IDENTITY_MISMATCH',
         error: 'The workspace details changed or no longer match this card. Refresh Explore and try again.',
       }, { status: 409 });
+    }
+
+    // 3. Check for existing active membership only after validating the card identity.
+    const { data: existingMembership } = await supabase
+      .from('memberships')
+      .select('id, role')
+      .eq('user_id', auth.userId)
+      .eq('community_id', communityId)
+      .maybeSingle();
+
+    if (existingMembership) {
+      return NextResponse.json({
+        success: true,
+        status: 'joined',
+        message: 'You are already an active member of this workspace.',
+        tenantId: communityId,
+      }, { status: 200 });
     }
 
     const email = auth.email;
