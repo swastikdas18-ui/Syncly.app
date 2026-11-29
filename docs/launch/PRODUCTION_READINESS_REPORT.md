@@ -1,20 +1,22 @@
 # SYNCLY PRODUCTION LAUNCH READINESS REPORT
 
-**Document version:** 1.2.0  
+**Document version:** 1.3.0  
 **Review date:** November 29, 2026  
 **Release branch:** `launch/production-readiness`  
-**Production URL:** https://syncly-app.vercel.app  
+**Application production URL:** https://syncly-app.vercel.app  
 **Repository:** swastikdas18-ui/Syncly.app
 
 ---
 
 ## 1. Executive Summary
 
-Syncly's release branch contains the demo cleanup, product-facing page work, navigation cleanup, and public SEO metadata changes described in this report. A final review also identified and corrected a contact-form persistence defect: the previous handler could return success after a failed or schema-incompatible audit-log insert.
+Syncly's release branch contains the demo cleanup, product-facing page work, navigation cleanup, public SEO metadata changes, and Events workflow corrections described in this report. A final review also identified and corrected a contact-form persistence defect: the previous handler could return success after a failed or schema-incompatible audit-log insert.
 
-The corrected implementation now writes contact submissions to a dedicated `public.contact_inquiries` table. The migration has been applied to the live Supabase project. The table has Row-Level Security enabled; anonymous and ordinary authenticated roles have no table-level read or write privileges, while the server-side service role can insert submissions.
+The corrected implementation writes contact submissions to a dedicated `public.contact_inquiries` table. The migration has been applied to the live Supabase project. The table has Row-Level Security enabled; anonymous and ordinary authenticated roles have no table-level read or write privileges, while the server-side service role can insert submissions.
 
-**Release recommendation: NOT READY FOR PRODUCTION MERGE YET.** Automated checks on the current release branch (`npm run lint`, `npm run typecheck`, `npm test`, `14/14` TypeScript integration suites, `npm run build`, and unauthenticated/public Playwright checks) have passed. However, live authenticated two-user E2E workflows, positive staging contact persistence, Vercel SSO preview verification, and legal/operator sign-offs remain open before merging.
+**Release recommendation: NOT READY FOR PRODUCTION MERGE YET.** The latest Antigravity verification log reports passing lint, typecheck, Python contract tests, 14/14 TypeScript integration suites (including the new Events workflow regression suite), production build, and public/unauthenticated Playwright checks. Vercel independently reports the preview deployment for application commit `5293b6624097a5749e2c0a97619acb57ea9ec9ca` as **READY**. The application preview remains protected by Vercel SSO, so its authenticated visual inspection has not been completed.
+
+Live authenticated two-user E2E workflows, positive staging contact persistence, preview browser inspection, production environment review, and legal/operator sign-offs remain open before merging.
 
 ---
 
@@ -26,8 +28,9 @@ The corrected implementation now writes contact submissions to a dedicated `publ
 | PostgreSQL | **ACTIVE** | PostgreSQL 17.11; live SQL access confirmed. |
 | Storage | **Previously verified** | Private `community-media` bucket was previously confirmed. Re-test uploads using authenticated users before release. |
 | Supabase Auth | **Previously verified** | Auth health and admin connectivity were previously checked. Real user sign-in/browser workflows remain a release test. |
-| Vercel | **Existing production deployment** | Current branch changes have not yet been confirmed deployed to production. |
-| Upstash | **Not reverified in this release review** | Confirm the production environment variables and live behavior before release. |
+| Vercel preview | **READY** | Deployment status independently checked for application commit `5293b6624097a5749e2c0a97619acb57ea9ec9ca` on `launch/production-readiness`. The preview page is SSO-protected; interactive browser inspection remains outstanding. |
+| Vercel production | **Unchanged by this release branch** | No production deployment was triggered as part of this verification. |
+| Upstash | **Not reverified in this release review** | Confirm the required production environment variable configuration and live behavior before release. |
 
 ### Contact inquiry table
 
@@ -47,16 +50,18 @@ Contact submissions are stored privately through the server-side service client.
 
 ## 3. Current Branch Verification Results
 
-Executed against `launch/production-readiness` after the final code fixes (with `NODE_ENV` unset for Next.js production build):
+The latest Antigravity execution report states that these checks were run after the Events corrections on `launch/production-readiness`, commit `5293b6624097a5749e2c0a97619acb57ea9ec9ca` (with `NODE_ENV` unset for the Next.js production build):
 
-| Check | Command | Exit Code | Verified Result |
+| Check | Command | Exit Code | Reported Result |
 | :--- | :--- | :---: | :--- |
 | Lint | `npm run lint` | `0` | 0 errors, 0 warnings |
 | Typecheck | `npm run typecheck` | `0` | 0 TypeScript errors |
 | Python Contract Suites | `npm test` | `0` | 3 suites passed (30/30 atomic workspace, 44/44 join request, 27/27 reaction integrity) |
-| TypeScript Integration Runner | `npx tsx scripts/run_all_ts_tests.ts` | `0` | 14/14 suite files passed, 0 failed (including `test_events_workflow.ts`) |
+| TypeScript Integration Runner | `npx tsx scripts/run_all_ts_tests.ts` | `0` | 14/14 suite files passed, 0 failed (including `test_events_workflow.ts`, reported as 7/7 checks) |
 | Production Build | `npm run build` | `0` | Compiled in 2.2s; 44 routes generated |
 | Playwright Browser & Endpoint Suite | `python .../pw_verify.py` against `next start` | `0` | 28/28 viewport×route checks (1440px, 1366px, 768px, 390px × 7 public/auth routes): 0 console errors, 0 page errors, 0 failed requests, 0 horizontal overflows, 0 broken images; `/robots.txt` 200; `/sitemap.xml` 200; `/api/auth/demo-login` & `/api/auth/login` 410; `/api/contact` validation 400; `/feed` unauthenticated redirect to `/login?redirect=%2Ffeed` |
+
+The test outcomes in this table are transcribed from the latest Antigravity execution report; they were not rerun independently during this review. The Vercel preview deployment status for the stated application commit was checked independently.
 
 ### TypeScript suite count clarification
 
@@ -66,7 +71,11 @@ The integration runner reports how many test files passed, not an aggregate asse
 
 The earlier successful contact POST was not valid evidence of durable persistence. The old route could return success despite a failed audit-log insert and used field names that did not match the actual audit table. That earlier contact success claim is withdrawn.
 
-The smoke test has been changed to use invalid input for its routine validation check, so automated browser smoke runs do not create permanent test inquiries in the production database. A separate positive persistence check must be performed in a staging environment or with a controlled inquiry that is removed through an authorized operational process.
+The smoke test uses invalid input for its routine validation check, so automated browser smoke runs do not create permanent test inquiries in the production database. A separate positive persistence check must be performed in a staging environment or with a controlled inquiry that is removed through an authorized operational process.
+
+### Playwright coverage boundary
+
+The 28/28 Playwright checks cover public and unauthenticated routes at multiple viewport widths. They do not prove authenticated dashboard workflows such as feed publishing, image persistence, realtime chat, notifications, event creation in a live account, or cross-workspace isolation.
 
 ---
 
@@ -82,8 +91,12 @@ The smoke test has been changed to use invalid input for its routine validation 
 - Updated the smoke test so invalid contact input is tested without writing a test inquiry.
 - Revised privacy disclosures to reflect the implemented workspace controls, third-party providers, private media bucket, and contact-form storage.
 - Removed the unsupported 99.9% uptime promise from the Terms page.
+- Standardized Events GET and POST response fields for organizer/host identity and avatar data.
+- Added event title, date, time, and category validation in the event API.
+- Replaced free-text date/time fields in the Events composer with native date/time inputs.
+- Added the `test_events_workflow.ts` regression suite for unauthenticated rejection, validation, POST/GET field consistency, cross-tenant rejection, and UI assertions.
 
-These changes still require a fresh lint/typecheck/test/build run.
+The latest Antigravity run reports lint, typecheck, Python contract tests, all 14 TypeScript integration suites, the production build, and public/unauthenticated Playwright checks passing after these corrections. The authenticated end-to-end workflows remain unverified.
 
 ---
 
@@ -96,6 +109,7 @@ These changes still require a fresh lint/typecheck/test/build run.
 | Feed and media | Existing API and storage implementation; historical tests | Publish with image, reload persistence, edit/delete, reactions and comments with real accounts |
 | Chat and Realtime | Existing tenant-scoped messaging implementation | Two-user live delivery, reconnect, mentions and attachment workflow |
 | Notifications | Database-backed notification implementation and prior tests | Trigger from real user actions and verify unread/read state in browser |
+| Events | Route-level regression suite reports 7/7 checks passing, including POST/GET organizer-field consistency and cross-tenant rejection | Live authenticated event creation and retrieval in the preview with a real workspace |
 | Contact form | Dedicated table and database role checks | Positive API submission in staging, verify row, then remove test record safely |
 | Support operations | Private table is available | Define support owner, review procedure, retention period and optional email notification |
 | Legal pages | Product wording revised to avoid unsupported absolute-isolation and uptime claims | Legal review and confirmation of operator identity, jurisdiction, contact details and retention obligations |
@@ -104,18 +118,22 @@ These changes still require a fresh lint/typecheck/test/build run.
 
 ## 6. Required Release Gate
 
-Completed on `launch/production-readiness`:
-- `npm run lint`, `npm run typecheck`, `npm test` (3 Python contract suites), `npx tsx scripts/run_all_ts_tests.ts` (`14/14` suites), `npm run build` (`44` routes), and Playwright public/unauthenticated browser verification against local `next start` (`28/28` viewport×route checks).
+Completed on `launch/production-readiness` according to the latest Antigravity execution report:
+- `npm run lint`, `npm run typecheck`, `npm test` (3 Python contract suites), `npx tsx scripts/run_all_ts_tests.ts` (14/14 suites), `npm run build` (44 routes), and Playwright public/unauthenticated browser verification against local `next start` (28/28 viewport×route checks).
+
+Independently confirmed during this review:
+- GitHub PR #13 points to application commit `5293b6624097a5749e2c0a97619acb57ea9ec9ca`; the branch is 26 commits ahead of `main` and 0 commits behind.
+- Vercel reports the preview deployment for that exact application commit as **READY**. Interactive inspection of the SSO-protected preview has not been performed.
 
 Still required before merging to `main`:
-1. **Staging positive contact persistence:** Submit a controlled inquiry against staging, verify the row in `public.contact_inquiries`, and remove the test record. (Do not claim contact persistence passed until this staging check is verified.)
+1. **Staging positive contact persistence:** Submit a controlled inquiry against staging, verify the row in `public.contact_inquiries`, and remove the test record. Do not claim contact persistence passed until this staging check is verified.
 2. **Authenticated two-user E2E workflows:** Run live browser verification with two real accounts for:
    - Feed image upload and reload persistence.
    - Chat delivery between two users.
    - Notifications and read state.
    - Event creation and retrieval.
    - Cross-workspace isolation.
-3. **Vercel preview & env check:** Sign in to Vercel SSO in a browser to verify the PR #13 preview deployment reaches `READY`, and confirm Upstash + Supabase production environment variables.
+3. **Preview browser and environment review:** Authenticate to the Vercel SSO-protected preview and inspect the actual application pages. Confirm required Upstash and Supabase environment variable configuration without exposing secret values, and verify the related live behavior.
 4. **Legal & operator review:** Confirm legal entity name, registered address, jurisdiction, support email, and data retention periods on `/privacy` and `/terms`.
 
-**Final verdict: NOT READY FOR RELEASE until the authenticated two-user E2E checks, staging contact persistence check, Vercel preview SSO check, and operator/legal sign-offs above are completed.**
+**Final verdict: NOT READY FOR RELEASE until the authenticated two-user E2E checks, staging contact persistence check, SSO-protected preview browser inspection, required production environment review, and operator/legal sign-offs above are completed.**
