@@ -29,6 +29,7 @@ interface SidebarProps {
   unreadChatCount?: number;
   unreadNotifsCount?: number;
   pendingRequestsCount?: number;
+  canReviewJoinRequests?: boolean;
   onOpenCreateCommunity?: () => void;
   onOpenJoinRequests?: () => void;
 }
@@ -39,6 +40,7 @@ export function Sidebar({
   unreadChatCount = 0,
   unreadNotifsCount = 2,
   pendingRequestsCount = 0,
+  canReviewJoinRequests = false,
   onOpenCreateCommunity,
   onOpenJoinRequests,
 }: SidebarProps) {
@@ -305,20 +307,26 @@ export function Sidebar({
 
       {/* Footer Info: RLS Badge & Pending Requests */}
       <div className="p-3 border-t border-slate-800/80 shrink-0">
-        {pendingRequestsCount > 0 && (
+        {canReviewJoinRequests && (
           <button
             type="button"
             onClick={onOpenJoinRequests}
             className={`w-full mb-2 flex items-center gap-2 p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 hover:bg-amber-500/20 transition-all text-xs font-semibold cursor-pointer ${
               isCollapsed ? 'justify-center' : ''
             }`}
-            title="Pending workspace join requests"
+            title="Open workspace join requests"
+            aria-label={`Open workspace join requests; ${pendingRequestsCount} pending`}
           >
             <ShieldCheck className="w-4 h-4 shrink-0 text-amber-400" />
             {!isCollapsed && (
               <span className="truncate">
-                {pendingRequestsCount} Pending Review{pendingRequestsCount > 1 ? 's' : ''}
+                {pendingRequestsCount > 0
+                  ? `${pendingRequestsCount} Pending Review${pendingRequestsCount > 1 ? 's' : ''}`
+                  : 'Join Requests'}
               </span>
+            )}
+            {pendingRequestsCount > 0 && isCollapsed && (
+              <span className="sr-only">{pendingRequestsCount} pending requests</span>
             )}
           </button>
         )}

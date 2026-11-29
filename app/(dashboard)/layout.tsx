@@ -22,6 +22,9 @@ export default function DashboardLayout({
   const { user, profile, loading } = useUser();
   const { activeTenant } = useTenant();
   const { activeCommunity } = useWorkspace();
+  // WorkspaceContext is the current switcher source; AuthContext is retained as a verified fallback.
+  const activeWorkspace = activeCommunity || activeTenant;
+  const activeWorkspaceId = activeWorkspace?.id || null;
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -33,6 +36,8 @@ export default function DashboardLayout({
 
   // Workspace creation policy: Admins and Owners can create workspaces; missing role or non-admin roles are restricted
   const canCreateWorkspace = resolvedRole === 'admin' || resolvedRole === 'owner';
+  // The join-request API is restricted to owners and admins (not moderators/managers).
+  const canReviewJoinRequests = resolvedRole === 'admin' || resolvedRole === 'owner';
 
   // Restore sidebar collapse state from localStorage
   useEffect(() => {
@@ -61,28 +66,24 @@ export default function DashboardLayout({
     }
   }, [user, loading, router]);
 
-  // Load pending join requests count if user is admin/owner
+  // Load pending requests for the currently selected workspace, not a stale AuthContext tenant.
   useEffect(() => {
-    if (!activeTenant?.id) return;
-    const isPrivileged = resolvedRole === 'admin' || resolvedRole === 'owner';
-    if (!isPrivileged) {
+    if (!activeWorkspaceId || !canReviewJoinRequests) {
       setPendingRequestsCount(0);
       return;
     }
 
     let isSubscribed = true;
-    api.getCommunityRequests(activeTenant.id).then((res) => {
-      if (isSubscribed && res) {
-        setPendingRequestsCount(res.pendingCount || 0);
+    api.getCommunityRequests(activeWorkspaceId).then((res) => {
+      if (isSubscribed) {
+        setPendingRequestsCount(res.success ? res.pendingCount : 0);
       }
-    }).catch(() => {
-      if (isSubscribed) setPendingRequestsCount(0);
     });
 
     return () => {
       isSubscribed = false;
     };
-  }, [activeTenant?.id, profile?.role]);
+  }, [activeWorkspaceId, canReviewJoinRequests]);
 
   if (loading) {
     return (
@@ -114,19 +115,19 @@ export default function DashboardLayout({
       }
     : null;
 
-  const tenantObj: Tenant | null = activeTenant
+  const tenantObj: Tenant | null = activeWorkspace
     ? {
-        id: activeTenant.id,
-        name: activeTenant.name,
-        slug: activeTenant.slug,
-        tagline: activeTenant.tagline || 'Corporate Workspace',
-        memberCount: 1,
-        createdAt: activeTenant.created_at || new Date().toISOString(),
-        logoUrl: activeTenant.logo_url || undefined,
-        allowedDomains: (activeTenant.allowed_domains as string[]) || [],
-        isDiscoverable: activeTenant.is_discoverable ?? true,
-        requiresApproval: activeTenant.requires_approval ?? false,
-        industry: activeTenant.industry || 'Technology',
+        id: activeWorkspace.id,
+        name: activeWorkspace.name,
+        slug: activeWorkspace.slug || 'workspace',
+        tagline: activeWorkspace.tagline || 'Corporate Workspace',
+        memberCount: (activeWorkspace as any).memberCount || 1,
+        createdAt: (activeWorkspace as any).createdAt || (activeWorkspace as any).created_at || new Date().toISOString(),
+        logoUrl: (activeWorkspace as any).logoUrl || (activeWorkspace as any).logo_url || undefined,
+        allowedDomains: ((activeWorkspace as any).allowedDomains || (activeWorkspace as any).allowed_domains || []) as string[],
+        isDiscoverable: (activeWorkspace as any).isDiscoverable ?? (activeWorkspace as any).is_discoverable ?? true,
+        requiresApproval: (activeWorkspace as any).requiresApproval ?? (activeWorkspace as any).requires_approval ?? false,
+        industry: activeWorkspace.industry || 'Technology',
       }
     : null;
 
@@ -137,6 +138,7 @@ export default function DashboardLayout({
         isCollapsed={sidebarCollapsed}
         onToggleCollapse={toggleSidebarCollapse}
         pendingRequestsCount={pendingRequestsCount}
+        canReviewJoinRequests={canReviewJoinRequests}
         onOpenCreateCommunity={canCreateWorkspace ? () => setIsCreateModalOpen(true) : undefined}
         onOpenJoinRequests={() => setIsJoinRequestsModalOpen(true)}
       />
@@ -153,6 +155,7 @@ export default function DashboardLayout({
           onOpenCreateCommunity={canCreateWorkspace ? () => setIsCreateModalOpen(true) : undefined}
           onOpenJoinRequests={() => setIsJoinRequestsModalOpen(true)}
           pendingRequestsCount={pendingRequestsCount}
+          canReviewJoinRequests={canReviewJoinRequests}
           sidebarCollapsed={sidebarCollapsed}
           onToggleSidebar={toggleSidebarCollapse}
         />
@@ -187,17 +190,17 @@ export default function DashboardLayout({
           isOpen={isJoinRequestsModalOpen}
           onClose={() => {
             setIsJoinRequestsModalOpen(false);
-            if (activeTenant?.id) {
-              api.getCommunityRequests(activeTenant.id).then((res) => {
-                setPendingRequestsCount(res?.pendingCount || 0);
+            if (activeWorkspaceId && canReviewJoinRequests) {
+              api.getCommunityRequests(activeWorkspaceId).then((res) => {
+                setPendingRequestsCount(res.success ? res.pendingCount : 0);
               });
             }
           }}
           activeTenant={tenantObj}
           onRequestReviewed={() => {
-            if (activeTenant?.id) {
-              api.getCommunityRequests(activeTenant.id).then((res) => {
-                setPendingRequestsCount(res?.pendingCount || 0);
+            if (activeWorkspaceId && canReviewJoinRequests) {
+              api.getCommunityRequests(activeWorkspaceId).then((res) => {
+                setPendingRequestsCount(res.success ? res.pendingCount : 0);
               });
             }
           }}

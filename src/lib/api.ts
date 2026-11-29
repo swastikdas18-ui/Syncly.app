@@ -270,15 +270,46 @@ class SynclyApiClient {
     }
   }
 
-  public async getCommunityRequests(communityId: string): Promise<{ count: number; pendingCount: number; data: any[] }> {
+  public async getCommunityRequests(communityId: string): Promise<{
+    success: boolean;
+    count: number;
+    pendingCount: number;
+    data: any[];
+    error?: string;
+    statusCode?: number;
+  }> {
     try {
       const res = await fetch(`/api/communities/${communityId}/requests`, { headers: this.getHeaders() });
-      if (!res.ok) throw new Error('Failed to fetch requests');
-      const json = await res.json();
-      return { count: json.count || 0, pendingCount: json.pendingCount || 0, data: json.data || [] };
-    } catch (e) {
+      const json = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        return {
+          success: false,
+          count: 0,
+          pendingCount: 0,
+          data: [],
+          error: json?.error || `Unable to load join requests (HTTP ${res.status}).`,
+          statusCode: res.status,
+        };
+      }
+
+      return {
+        success: true,
+        count: Number(json.count) || 0,
+        pendingCount: Number(json.pendingCount) || 0,
+        data: Array.isArray(json.data) ? json.data : [],
+        statusCode: res.status,
+      };
+    } catch (e: any) {
       console.warn('API getCommunityRequests error:', e);
-      return { count: 0, pendingCount: 0, data: [] };
+      return {
+        success: false,
+        count: 0,
+        pendingCount: 0,
+        data: [],
+        error: e?.message || 'Network error while loading join requests.',
+        statusCode: 0,
+      };
     }
   }
 
