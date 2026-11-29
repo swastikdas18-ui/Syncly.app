@@ -45,7 +45,7 @@ export default function TermsPage() {
         <section className="space-y-4 text-sm text-slate-300 leading-relaxed border-t border-slate-800/80 pt-6">
           <h2 className="text-lg font-bold text-slate-100">2. Organization and Workspace Administration</h2>
           <p>
-            Each workspace is provisioned under administrative oversight. Workspace Owners and Administrators maintain authority to manage memberships, configure domain restrictions, approve join requests, and moderate organizational communications. Users must use verified corporate email addresses matching their organization&apos;s verified domain requirements.
+            Each workspace is provisioned under administrative oversight. Workspace Owners and Administrators maintain authority to manage memberships, configure domain restrictions, approve join requests, and moderate organizational communications. Users must provide accurate account information and comply with the workspace access and domain rules configured by their organization.
           </p>
         </section>
 
@@ -65,7 +65,7 @@ export default function TermsPage() {
         <section className="space-y-4 text-sm text-slate-300 leading-relaxed border-t border-slate-800/80 pt-6">
           <h2 className="text-lg font-bold text-slate-100">4. Availability &amp; Service Level</h2>
           <p>
-            Syncly continuously monitors platform health, real-time message delivery, and storage persistence. While we strive for 99.9% service availability, occasional maintenance windows or third-party infrastructure disruptions may occur.
+            The service is provided on an as-available basis. Planned maintenance, failures of third-party infrastructure, network interruptions, or other events may affect availability. No uptime commitment or service-level guarantee applies unless Syncly and the customer agree to one in a separate written agreement.
           </p>
         </section>
 
