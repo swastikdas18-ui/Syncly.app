@@ -20,22 +20,41 @@ export async function getWorkspaceDirectoryStats(
   if (uniqueIds.length === 0) return stats;
 
   const adminClient = createAdminClient();
-  const { data, error } = await (adminClient.from('memberships') as any)
-    .select('community_id, role')
-    .in('community_id', uniqueIds);
+  // Use exact database counts rather than downloading membership rows. This avoids
+  // Supabase REST row caps and keeps all user/member identities out of this helper.
+  const results = await Promise.all(uniqueIds.map(async (communityId) => {
+    const [memberResult, adminResult] = await Promise.all([
+      (adminClient.from('memberships') as any)
+        .select('id', { count: 'exact', head: true })
+        .eq('community_id', communityId),
+      (adminClient.from('memberships') as any)
+        .select('id')
+        .eq('community_id', communityId)
+        .in('role', ['owner', 'admin'])
+        .limit(1),
+    ]);
 
-  if (error) {
-    console.error('[WorkspaceDirectoryStats] Membership aggregate failed:', error);
-    throw new Error('Workspace member counts are temporarily unavailable.');
-  }
-
-  for (const membership of data || []) {
-    const current = stats.get(membership.community_id);
-    if (!current) continue;
-    current.memberCount += 1;
-    if (membership.role === 'owner' || membership.role === 'admin') {
-      current.hasActiveAdmin = true;
+    if (memberResult.error || adminResult.error) {
+      console.error('[WorkspaceDirectoryStats] Membership aggregate failed:', {
+        communityId,
+        memberError: memberResult.error,
+        adminError: adminResult.error,
+      });
+      throw new Error('Workspace member counts are temporarily unavailable.');
     }
+
+    return {
+      communityId,
+      memberCount: memberResult.count ?? 0,
+      hasActiveAdmin: Array.isArray(adminResult.data) && adminResult.data.length > 0,
+    };
+  }));
+
+  for (const result of results) {
+    stats.set(result.communityId, {
+      memberCount: result.memberCount,
+      hasActiveAdmin: result.hasActiveAdmin,
+    });
   }
 
   return stats;
