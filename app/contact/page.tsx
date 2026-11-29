@@ -78,7 +78,6 @@ export default function ContactPage() {
             <h2 className="text-xl font-bold text-slate-100">Inquiry Received</h2>
             <p className="text-sm text-slate-400 max-w-md mx-auto">
               Thank you for contacting Syncly. Your inquiry has been saved successfully.
-              <strong className="text-slate-200 font-medium">{email}</strong> 
             </p>
             <div className="pt-2">
               <Link
