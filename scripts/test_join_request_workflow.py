@@ -270,6 +270,14 @@ def run_tests():
         "Server can verify that selected card ID and displayed label refer to the same tenant"
     )
 
+    check(
+        "JOIN-UX-05",
+        "STATIC_SOURCE_ASSERTION",
+        "Network errors are not misreported as successful pending join requests",
+        "return { success: false, status: 'error'" in api_src,
+        "Only server-confirmed pending responses produce Request Pending UI"
+    )
+
     # --- PHASE 4: Simulated Unit Contract Tests ---
 
     def simulate_rpc_contract(caller_id, reviewer_status, is_admin, req_exists, req_status, 
