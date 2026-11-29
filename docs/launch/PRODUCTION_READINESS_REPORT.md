@@ -14,7 +14,7 @@ Syncly's release branch contains the demo cleanup, product-facing page work, nav
 
 The corrected implementation writes contact submissions to a dedicated `public.contact_inquiries` table. The migration has been applied to the live Supabase project. The table has Row-Level Security enabled; anonymous and ordinary authenticated roles have no table-level read or write privileges, while the server-side service role can insert submissions.
 
-**Release recommendation: NOT READY FOR PRODUCTION MERGE YET.** The latest Antigravity verification log reports passing lint, typecheck, Python contract tests, 14/14 TypeScript integration suites (including the new Events workflow regression suite), production build, and public/unauthenticated Playwright checks. Vercel independently reports the preview deployment for application commit `5293b6624097a5749e2c0a97619acb57ea9ec9ca` as **READY**. After the report-only follow-up commit, Vercel also reports the latest PR branch-head commit `3b7cc148228ccae5b15dd79efb10df21ff37fcb8` as **READY**. The application preview remains protected by Vercel SSO, so its authenticated visual inspection has not been completed.
+**Release recommendation: NOT READY FOR PRODUCTION MERGE YET.** The latest Antigravity verification log reports passing lint, typecheck, Python contract tests, 14/14 TypeScript integration suites (including the new Events workflow regression suite), production build, and public/unauthenticated Playwright checks. Vercel independently reports the preview deployment for the application-fix commit `5293b6624097a5749e2c0a97619acb57ea9ec9ca` as **READY**. The application preview remains protected by Vercel SSO, so its authenticated visual inspection has not been completed. Later commits on this release branch update readiness documentation only.
 
 Live authenticated two-user E2E workflows, positive staging contact persistence, preview browser inspection, production environment review, and legal/operator sign-offs remain open before merging.
 
@@ -28,7 +28,7 @@ Live authenticated two-user E2E workflows, positive staging contact persistence,
 | PostgreSQL | **ACTIVE** | PostgreSQL 17.11; live SQL access confirmed. |
 | Storage | **Previously verified** | Private `community-media` bucket was previously confirmed. Re-test uploads using authenticated users before release. |
 | Supabase Auth | **Previously verified** | Auth health and admin connectivity were previously checked. Real user sign-in/browser workflows remain a release test. |
-| Vercel preview | **READY** | Deployment status independently checked for application commit `5293b6624097a5749e2c0a97619acb57ea9ec9ca` and latest report-only branch-head commit `3b7cc148228ccae5b15dd79efb10df21ff37fcb8`. The preview page is SSO-protected; interactive browser inspection remains outstanding. |
+| Vercel preview | **READY for application-fix commit** | Deployment status independently checked for application commit `5293b6624097a5749e2c0a97619acb57ea9ec9ca`. Subsequent commits on the branch are readiness-documentation updates. The preview page is SSO-protected; interactive browser inspection remains outstanding. |
 | Vercel production | **Unchanged by this release branch** | No production deployment was triggered as part of this verification. |
 | Upstash | **Not reverified in this release review** | Confirm the required production environment variable configuration and live behavior before release. |
 
@@ -122,8 +122,8 @@ Completed on `launch/production-readiness` according to the latest Antigravity e
 - `npm run lint`, `npm run typecheck`, `npm test` (3 Python contract suites), `npx tsx scripts/run_all_ts_tests.ts` (14/14 suites), `npm run build` (44 routes), and Playwright public/unauthenticated browser verification against local `next start` (28/28 viewport×route checks).
 
 Independently confirmed during this review:
-- The application fixes and Events regression suite are in commit `5293b6624097a5749e2c0a97619acb57ea9ec9ca`. PR #13 currently points to the subsequent report-only follow-up commit `3b7cc148228ccae5b15dd79efb10df21ff37fcb8`; the branch is 27 commits ahead of `main` and 0 commits behind.
-- Vercel reports the preview deployment for the application commit and the latest report-only branch-head commit as **READY**. Interactive inspection of the SSO-protected preview has not been performed.
+- The application fixes and Events regression suite are in commit `5293b6624097a5749e2c0a97619acb57ea9ec9ca`. PR #13 remains open as a draft targeting `main`; subsequent branch commits reconcile the release documentation.
+- Vercel reports the preview deployment for the application-fix commit as **READY**. Interactive inspection of the SSO-protected preview has not been performed.
 
 Still required before merging to `main`:
 1. **Staging positive contact persistence:** Submit a controlled inquiry against staging, verify the row in `public.contact_inquiries`, and remove the test record. Do not claim contact persistence passed until this staging check is verified.
