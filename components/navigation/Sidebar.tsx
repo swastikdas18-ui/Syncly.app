@@ -18,8 +18,7 @@ import {
   Plus, 
   ShieldCheck,
   Check,
-  ChevronDown,
-  Bot
+  ChevronDown
 } from 'lucide-react';
 import { useWorkspace } from '@/lib/context/WorkspaceContext.tsx';
 
@@ -51,7 +50,6 @@ export function Sidebar({
 
   const hasConnectedWorkspace = membershipStatus === 'success' && Boolean(activeCommunity?.id);
   const tenantName = activeCommunity?.name || (membershipStatus === 'loading' ? 'Loading workspace' : 'No Workspace');
-  const canUseAgentSimulator = activeCommunity?.userRole === 'owner' || activeCommunity?.userRole === 'admin';
 
   const navItems = [
     {
@@ -105,13 +103,6 @@ export function Sidebar({
       icon: Search,
       description: 'Omni-search workspaces & channels',
     },
-    ...(canUseAgentSimulator ? [{
-      id: 'agent-simulator',
-      label: 'Agent Simulator',
-      href: '/agent-simulator',
-      icon: Bot,
-      description: 'Review labelled AI conversation demos',
-    }] : []),
     {
       id: 'profile',
       label: 'Profile',
