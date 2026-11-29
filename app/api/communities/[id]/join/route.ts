@@ -187,6 +187,29 @@ export async function POST(
       }, { status: 200 });
     }
 
+    // Do not create an unreviewable request when the workspace has no active owner/admin.
+    const { count: reviewerCount, error: reviewerCountError } = await (adminClient.from('memberships') as any)
+      .select('id', { count: 'exact', head: true })
+      .eq('community_id', communityId)
+      .in('role', ['owner', 'admin']);
+
+    if (reviewerCountError) {
+      console.error('[API Join] Could not verify workspace reviewers:', reviewerCountError);
+      return NextResponse.json(
+        { error: 'Unable to verify workspace administrators. Please retry later.' },
+        { status: 503 }
+      );
+    }
+
+    if (!reviewerCount) {
+      return NextResponse.json({
+        success: false,
+        status: 'unavailable',
+        code: 'WORKSPACE_HAS_NO_REVIEW_ADMIN',
+        error: 'This workspace has no active owner or admin to review join requests. Contact the workspace operator.',
+      }, { status: 503 });
+    }
+
     // 7. Persist new pending join request
     const { data: newReq, error: reqError } = await adminClient
       .from('community_join_requests')
