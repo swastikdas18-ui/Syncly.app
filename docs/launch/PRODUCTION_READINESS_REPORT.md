@@ -100,6 +100,17 @@ The latest Antigravity run reports lint, typecheck, Python contract tests, all 1
 
 ---
 
+### Channel creation authorization correction
+
+The production channel-creation failure was traced to a role mismatch, not a missing table or invalid tenant identifier:
+
+- The affected user's verified membership in the requested workspace is `member`; their profile role is `employee`.
+- The existing `public.channels.channels_insert_policy` calls `private.is_community_manager(tenant_id)`, which allows only `owner`, `admin`, `moderator`, or `manager`.
+- The Channels UI previously displayed channel-creation controls to ordinary members, while the API translated an RLS permission rejection into HTTP 500.
+- The release branch now uses one shared manager-role predicate in the API and UI, returns HTTP 403 for role denial / SQLSTATE `42501`, returns HTTP 409 for duplicate channel names, and hides manager-only controls from members with an explanatory message.
+- The database RLS policy was not weakened. Existing workspace members retain access to channels they are permitted to read and use; channel creation remains a workspace-management permission.
+- Regression coverage was added in `tests/test_channels_permissions.ts` for role checks, member denial without attempting an insert, owner success, RLS denial status mapping, and UI gating. This suite was added but has not yet been executed independently in this review. Vercel's preview build for the current branch head completed with status READY.
+
 ## 5. Feature Verification Boundaries
 
 | Area | Evidence available | Still required |
