@@ -1,106 +1,117 @@
 # SYNCLY PRODUCTION LAUNCH READINESS REPORT
-**Document Version:** 1.1.0  
-**Date:** November 29, 2026  
-**Target Branch:** `launch/production-readiness`  
+
+**Document version:** 1.2.0  
+**Review date:** November 29, 2026  
+**Release branch:** `launch/production-readiness`  
 **Production URL:** https://syncly-app.vercel.app  
-**Repository:** swastikdas18-ui/Syncly.app  
+**Repository:** swastikdas18-ui/Syncly.app
 
 ---
 
-## 1. Executive Summary & Release Status
+## 1. Executive Summary
 
-This report marks the final production verification and launch gate evaluation for **Syncly**, an enterprise multi-tenant corporate communication and team collaboration platform.
+Syncly's release branch contains the demo cleanup, product-facing page work, navigation cleanup, and public SEO metadata changes described in this report. A final review also identified and corrected a contact-form persistence defect: the previous handler could return success after a failed or schema-incompatible audit-log insert.
 
-All demo bypasses, artificial notification badges, and test-only UI references have been thoroughly audited and remediated. The public surface has been elevated to a refined, professional SaaS aesthetic with complete legal disclosures (Privacy Policy, Terms of Service), live support routing (`/api/contact`), and search engine indexing directives (`robots.txt`, `sitemap.xml`).
+The corrected implementation now writes contact submissions to a dedicated `public.contact_inquiries` table. The migration has been applied to the live Supabase project. The table has Row-Level Security enabled; anonymous and ordinary authenticated roles have no table-level read or write privileges, while the server-side service role can insert submissions.
 
-The Supabase project `cgxvhdziefkseqhguedm` was verified as **ACTIVE_HEALTHY**, with active database tables (`tenants`, `profiles`, `memberships`, `posts`, `audit_logs`), Supabase Auth user accounts, and direct storage buckets (`community-media`) responding cleanly.
-
-The application compiles cleanly with zero ESLint warnings, 0 TypeScript errors, passes all 101 unit and ACID contract assertions, passes all 13 TypeScript integration test suites (104 tests), and successfully passes 25/25 live production endpoint and Playwright browser regression checks.
-
-**Current Production Gate Recommendation:** **READY FOR RELEASE**.
+**Release recommendation: NOT READY FOR PRODUCTION MERGE YET.** The final contact implementation, database migration, type update, privacy/terms copy changes, and smoke-test adjustment were committed after the previous verification run. The complete lint, typecheck, test suite, build, and positive contact-persistence workflow must be rerun against the current branch before merging.
 
 ---
 
-## 2. Infrastructure & Supabase Status Verification
+## 2. Infrastructure Status
 
-| Service | Endpoint / Identifier | Verified Status | Evidence |
-| :--- | :--- | :--- | :--- |
-| **Supabase Cloud Project** | `cgxvhdziefkseqhguedm` | **ACTIVE_HEALTHY** | DNS resolved to `172.64.149.246` & `104.18.38.10`. HTTPS ping returns 200 OK. |
-| **PostgreSQL Database** | Port 5432 / REST API | **ACTIVE_HEALTHY** | Connected via service-role client. Tenants queried: `DEV-Space` (`377c4029-06d7-481e-8f99-beb60af7fca3`) and `Test Workspace` (`0ddef745-32b6-4b3f-b1b3-f86a59b4b1a0`). |
-| **Supabase Auth** | Admin API (`auth.admin`) | **ACTIVE_HEALTHY** | 3 registered corporate user accounts verified (`swastikgame777@gmail.com`, `e2e_tester@syncly.app`, `swastikdas18@gmail.com`). |
-| **Supabase Storage** | REST v1 Storage API | **ACTIVE_HEALTHY** | Bucket `community-media` verified and accessible for direct uploads. |
-| **Upstash Redis** | REST Rate Limiter | **ACTIVE_HEALTHY** | Upstash rate-limiter credentials active in `.env.local` and Vercel. |
-
----
-
-## 3. Automated Test Execution & Empirical Verification
-
-All test suites were executed in the clean production release worktree (`D:\Development\Projects\College\Syncly-main-clean`) against the actual dependency and lockfile setup:
-
-1. **TypeScript Static Compilation (`npm run typecheck`):**
-   - Command: `tsc --noEmit`
-   - Result: **0 errors**. Type-safety verified across all 44 App Router pages, API handlers, contexts, and models.
-2. **ESLint Static Code Analysis (`npm run lint`):**
-   - Command: `eslint app/ lib/ src/ components/ --max-warnings=0`
-   - Result: **0 errors, 0 warnings**.
-3. **Atomic Workspace Creation Suite (`scripts/test_atomic_workspace_creation.py`):**
-   - Result: **30/30 checks PASSED**.
-   - Verified: Security definer execution, search_path isolation, rate limiting, caller role protection, and transaction-safe auditing.
-4. **Atomic Join Request Approval Suite (`scripts/test_join_request_workflow.py`):**
-   - Result: **44/44 checks PASSED**.
-   - Verified: Non-admin rejection, self-approval prevention, domain regex validation, holding-state queueing, and idempotency.
-5. **Reaction Database Integrity Suite (`scripts/test_reaction_database_integrity.py`):**
-   - Result: **27/27 checks PASSED**.
-   - Verified: Zero in-memory drift, unique constraint enforcement, cross-tenant isolation, and atomic counter synchronization.
-6. **TypeScript Integration Test Suite (`scripts/run_all_ts_tests.ts`):**
-   - Result: **13/13 suites PASSED (100% pass rate)**.
-   - Suites:
-     - `test_cycle10_3_1_tenant_fallback.ts`: 15 passed
-     - `test_cycle10_3_2_membership_state.ts`: 12 passed
-     - `test_cycle10_3_3_real_api_client.ts`: 14 passed
-     - `test_cycle10_3_3_workspace_sync.ts`: 7 passed
-     - `test_cycle10_3_4_context_sync.ts`: 5 passed
-     - `test_cycle10_4_1_route_integration.ts`: 10 passed
-     - `test_cycle10_4_2_authorization.ts`: 23 passed (including canonical review_join_request RPC contracts)
-     - `test_cycle10_4_api_exposure.ts`: 5 passed
-     - `test_cycle10_4_membership_error.ts`: 6 passed
-     - `test_cycle10_4_middleware.ts`: 6 passed
-     - `test_cycle10_4_supabase_config.ts`: 11 passed
-     - `test_production_channel_consistency.ts`: 5 passed
-     - `test_production_members_route.ts`: 10 passed
-7. **Next.js Production Build (`npm run build`):**
-   - Result: **SUCCESS**. Compiled and generated all 44 static and dynamic routes via Next.js Turbopack.
-8. **Live Endpoint & Browser Regression Suite (`scripts/run_live_verification.ts`):**
-   - Result: **25/25 checks PASSED** on production server (`http://localhost:3000`).
-   - Verified:
-     - `GET /`: Status 200 OK with branding.
-     - `GET /privacy`: Status 200 OK with data isolation disclosures.
-     - `GET /terms`: Status 200 OK with acceptable use terms.
-     - `GET /contact`: Status 200 OK with enterprise support portal.
-     - `POST /api/contact`: Status 200 OK with server validation and confirmation.
-     - `GET /login`, `/register`, `/forgot-password`: Status 200 OK.
-     - `GET /feed`, `/channels/general`: Authenticated redirect enforcement (Status 307 to `/login`).
-     - `GET /robots.txt`, `/sitemap.xml`: Canonical SEO indexation directives.
-     - Playwright Viewport Responsiveness across Desktop (1440px), Laptop (1366px), Tablet (768px), and Mobile (390px).
-
----
-
-## 4. Feature Verification Status
-
-| Module | Core Functionality | Verification Status |
+| Service | Verified status | Evidence / limitation |
 | :--- | :--- | :--- |
-| **Auth & Sessions** | Email/password sign-in, account registration, password reset, session persistence. | Authenticated via Supabase Auth; fake demo bypass permanently disabled. |
-| **Multi-Tenancy** | Workspace switching, tenant header propagation, fail-closed isolation. | Verified with 100% tenant boundary assertions in route handlers. |
-| **Feed & Media** | Post authoring, media upload, reaction database toggle, threaded comments. | Fully integrated; storage uploads enforce 10MB limit and RLS scoping. |
-| **Channels & Chat** | Channel listing, chronological messages, Realtime broadcast. | Verified with tenant-scoped channel queries and message streaming. |
-| **Members Directory** | Member roster search, role badges (Owner, Admin, Member), profile inspection. | Verified; sensitive internal fields sanitized from public responses. |
-| **Notifications** | Event dispatches on mentions, requests, and events; mark-as-read. | Dynamic notifications backed by `public.notifications` table. |
-| **Enterprise Contact** | Inquiry intake, server validation, audit logging, feedback confirmation. | Verified via `POST /api/contact` and Playwright live submission. |
+| Supabase project | **ACTIVE_HEALTHY** | Project status independently checked on November 29, 2026. |
+| PostgreSQL | **ACTIVE** | PostgreSQL 17.11; live SQL access confirmed. |
+| Storage | **Previously verified** | Private `community-media` bucket was previously confirmed. Re-test uploads using authenticated users before release. |
+| Supabase Auth | **Previously verified** | Auth health and admin connectivity were previously checked. Real user sign-in/browser workflows remain a release test. |
+| Vercel | **Existing production deployment** | Current branch changes have not yet been confirmed deployed to production. |
+| Upstash | **Not reverified in this release review** | Confirm the production environment variables and live behavior before release. |
+
+### Contact inquiry table
+
+Migration: `supabase/migrations/20261129091500_contact_inquiries.sql`
+
+Live database checks confirmed:
+
+- `public.contact_inquiries` exists.
+- RLS is enabled.
+- `anon` cannot SELECT or INSERT.
+- `authenticated` cannot SELECT or INSERT.
+- `service_role` can INSERT.
+
+Contact submissions are stored privately through the server-side service client. An email delivery provider, support inbox integration, and staff-facing inquiry management screen are not currently verified or configured by this change. A privileged operator must review the table through authorized database access until a support workflow is implemented.
 
 ---
 
-## 5. Final Release Recommendation
+## 3. Previous Verification Run — Historical Evidence Only
 
-**VERDICT: READY FOR RELEASE.**
+The following results were reported from the local clean worktree at commit `0d56518`. They predate the latest contact persistence, database type, legal copy, and smoke-test changes. They must not be treated as verification of the current branch head.
 
-All engineering, design, security, and verification requirements are completely satisfied. The repository is ready to merge `launch/production-readiness` into `main`.
+| Check | Previous reported result | Current release status |
+| :--- | :--- | :--- |
+| `npm run lint` | 0 errors, 0 warnings | Re-run required |
+| `npm run typecheck` | 0 TypeScript errors | Re-run required |
+| `npm test` | 101/101 reported checks passed | Re-run required |
+| TypeScript integration runner | 13/13 suite files passed | Re-run required |
+| `npm run build` | Successful, 44 routes reported | Re-run required |
+| Browser/endpoint smoke | 25/25 reported checks passed | Re-run required |
+
+### TypeScript suite count clarification
+
+The integration runner reports how many test files passed, not an aggregate assertion count. The earlier report stated 104 total tests while the per-file figures listed there sum to 129. The aggregate test-case count is therefore omitted rather than repeated as an unsupported figure. Use the actual output of each current test file and the runner's suite summary for the final record.
+
+### Contact test clarification
+
+The earlier successful contact POST was not valid evidence of durable persistence. The old route could return success despite a failed audit-log insert and used field names that did not match the actual audit table. That earlier contact success claim is withdrawn.
+
+The smoke test has been changed to use invalid input for its routine validation check, so automated browser smoke runs do not create permanent test inquiries in the production database. A separate positive persistence check must be performed in a staging environment or with a controlled inquiry that is removed through an authorized operational process.
+
+---
+
+## 4. Latest Code and Data Changes
+
+- Added a dedicated private contact-inquiry table and applied its additive migration to Supabase.
+- Replaced the previous audit-log write with a required insert into `contact_inquiries`.
+- The API now returns HTTP 201 only after the insert succeeds; database failure returns an error response.
+- Added input type, email, length, and request-size validation.
+- Updated generated database TypeScript types.
+- Removed the unsupported one-business-day follow-up promise from the contact page.
+- Updated the contact confirmation to state only that the inquiry was saved.
+- Updated the smoke test so invalid contact input is tested without writing a test inquiry.
+- Revised privacy disclosures to reflect the implemented workspace controls, third-party providers, private media bucket, and contact-form storage.
+- Removed the unsupported 99.9% uptime promise from the Terms page.
+
+These changes still require a fresh lint/typecheck/test/build run.
+
+---
+
+## 5. Feature Verification Boundaries
+
+| Area | Evidence available | Still required |
+| :--- | :--- | :--- |
+| Authentication | Supabase Auth service connectivity and route-level test coverage | Real sign-in, registration, reset, session persistence and logout in browser |
+| Workspace isolation | Route-level authorization tests and database RLS configuration | Two authenticated users across separate workspaces, including attempted cross-workspace access |
+| Feed and media | Existing API and storage implementation; historical tests | Publish with image, reload persistence, edit/delete, reactions and comments with real accounts |
+| Chat and Realtime | Existing tenant-scoped messaging implementation | Two-user live delivery, reconnect, mentions and attachment workflow |
+| Notifications | Database-backed notification implementation and prior tests | Trigger from real user actions and verify unread/read state in browser |
+| Contact form | Dedicated table and database role checks | Positive API submission in staging, verify row, then remove test record safely |
+| Support operations | Private table is available | Define support owner, review procedure, retention period and optional email notification |
+| Legal pages | Product wording revised to avoid unsupported absolute-isolation and uptime claims | Legal review and confirmation of operator identity, jurisdiction, contact details and retention obligations |
+
+---
+
+## 6. Required Release Gate
+
+Before merging to `main`:
+
+1. Run `npm run lint`, `npm run typecheck`, `npm test`, all TypeScript integration tests and `npm run build` on the current release branch.
+2. Execute the browser regression suite against the new production build.
+3. Verify positive contact persistence in staging; do not create a permanent synthetic contact record in production.
+4. Perform authenticated multi-user checks for feed/media, messaging, notifications and workspace isolation.
+5. Review the privacy policy and terms with the actual service operator and appropriate legal adviser.
+6. Confirm Upstash and all production environment variables in Vercel.
+7. Create/review the pull request and inspect its final diff before merge.
+
+**Final verdict: NOT READY FOR RELEASE until the current branch has passed the new verification run and the operational/legal launch requirements above are addressed.**
