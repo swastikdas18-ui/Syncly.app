@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getVerifiedAuthContext } from '@/lib/auth/server.ts';
 import { createClient } from '@/lib/supabase/server.ts';
-import { checkRateLimit } from '@/lib/rate-limit.ts';
 import { logAuditEvent } from '@/lib/audit.ts';
 import { createAndDispatchNotification } from '@/lib/notifications.ts';
 
@@ -39,22 +38,6 @@ export async function POST(
     return NextResponse.json(
       { error: `Forbidden. Account status is '${auth.profile.status}'.` },
       { status: 403 }
-    );
-  }
-
-  // Rate limiting for administrative reviews
-  const rl = await checkRateLimit('admin_mutation', auth.userId);
-  if (!rl.isAllowed) {
-    return NextResponse.json(
-      { error: 'Administrative action rate limit exceeded. Please wait a moment.' },
-      {
-        status: 429,
-        headers: {
-          'Retry-After': String(rl.resetSeconds),
-          'X-RateLimit-Limit': String(rl.limit),
-          'X-RateLimit-Remaining': String(rl.remaining),
-        },
-      }
     );
   }
 
