@@ -31,7 +31,7 @@ The corrected implementation now writes contact submissions to a dedicated `publ
 
 ### Contact inquiry table
 
-Migration: `supabase/migrations/20261129091500_contact_inquiries.sql`
+Migration: `supabase/migrations/20261129093116_contact_inquiries.sql`
 
 Live database checks confirmed:
 
