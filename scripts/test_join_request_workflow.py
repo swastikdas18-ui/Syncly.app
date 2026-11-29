@@ -246,8 +246,9 @@ def run_tests():
         "STATIC_SOURCE_ASSERTION",
         "Join route rejects a workspace ID that does not match the Explore card identity",
         "expectedSlug" in join_src and "expectedName" in join_src and
-        "WORKSPACE_IDENTITY_MISMATCH" in join_src,
-        "Prevents a stale or mismatched card from submitting against another workspace"
+        "WORKSPACE_IDENTITY_MISMATCH" in join_src and
+        join_src.index("WORKSPACE_IDENTITY_MISMATCH") > join_src.index("Fetch community settings"),
+        "Rejects stale card identity before checking membership or creating a request"
     )
 
     check(
