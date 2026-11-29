@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getVerifiedAuthContext } from '@/lib/auth/server.ts';
 import { createClient } from '@/lib/supabase/server.ts';
-import { checkRateLimit } from '@/lib/rate-limit.ts';
 
 export async function POST(request: NextRequest) {
   const auth = await getVerifiedAuthContext(request);
@@ -44,28 +43,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       { error: 'Forbidden. Unable to verify workspace creation permissions.' },
       { status: 403 }
-    );
-  }
-
-  // Rate limit community creation
-  const rl = await checkRateLimit('community_create', auth.userId);
-  if (!rl.isAllowed) {
-    if (rl.isServiceUnavailable) {
-      return NextResponse.json(
-        { error: 'Rate limiting service temporarily unavailable. Please retry shortly.' },
-        { status: 503, headers: { 'Retry-After': '60' } }
-      );
-    }
-    return NextResponse.json(
-      { error: 'Too many communities created. Please wait before creating another.' },
-      {
-        status: 429,
-        headers: {
-          'Retry-After': String(rl.resetSeconds),
-          'X-RateLimit-Limit': String(rl.limit),
-          'X-RateLimit-Remaining': String(rl.remaining),
-        },
-      }
     );
   }
 
