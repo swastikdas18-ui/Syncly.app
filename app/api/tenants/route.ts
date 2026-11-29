@@ -19,21 +19,21 @@ export async function GET(request: NextRequest) {
 
     const formattedTenants = (dbTenants || []).map((t: any) => {
       const workspaceStats = directoryStats.get(t.id);
-      return ({
-      id: t.id,
-      name: t.name,
-      slug: t.slug,
-      tagline: t.tagline || '',
-      description: t.description || '',
-      logoUrl: t.logo_url || undefined,
-      industry: t.industry || 'Technology',
-      requiresApproval: Boolean(t.requires_approval),
-      allowedDomains: t.allowed_domains || [],
-      isDiscoverable: Boolean(t.is_discoverable),
-      createdAt: t.created_at,
-      memberCount: workspaceStats?.memberCount ?? 0,
-      hasActiveAdmin: workspaceStats?.hasActiveAdmin ?? false,
-      });
+      return {
+        id: t.id,
+        name: t.name,
+        slug: t.slug,
+        tagline: t.tagline || '',
+        description: t.description || '',
+        logoUrl: t.logo_url || undefined,
+        industry: t.industry || 'Technology',
+        requiresApproval: Boolean(t.requires_approval),
+        allowedDomains: t.allowed_domains || [],
+        isDiscoverable: Boolean(t.is_discoverable),
+        createdAt: t.created_at,
+        memberCount: workspaceStats?.memberCount ?? 0,
+        hasActiveAdmin: workspaceStats?.hasActiveAdmin ?? false,
+      };
     });
 
     return NextResponse.json({
