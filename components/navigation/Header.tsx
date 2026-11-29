@@ -24,6 +24,7 @@ interface HeaderProps {
   onOpenCreateCommunity?: () => void;
   onOpenJoinRequests?: () => void;
   pendingRequestsCount?: number;
+  canReviewJoinRequests?: boolean;
   sidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
 }
@@ -34,6 +35,7 @@ export function Header({
   onOpenCreateCommunity,
   onOpenJoinRequests,
   pendingRequestsCount = 0,
+  canReviewJoinRequests = false,
   sidebarCollapsed = false,
   onToggleSidebar,
 }: HeaderProps) {
@@ -272,17 +274,20 @@ export function Header({
             <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-indigo-500" />
           </button>
 
-          {/* Pending Requests Notification Bell */}
-          {pendingRequestsCount > 0 && (
+          {/* Persistent owner/admin entry point for membership approvals */}
+          {canReviewJoinRequests && (
             <button
               type="button"
               onClick={onOpenJoinRequests}
-              className="flex items-center justify-center min-w-[40px] min-h-[40px] px-2 text-xs font-semibold text-amber-400 bg-amber-950/60 hover:bg-amber-900/60 rounded-xl border border-amber-800/80 transition-colors animate-pulse cursor-pointer"
-              title="Review pending membership access requests"
-              aria-label={`Review ${pendingRequestsCount} pending join requests`}
+              className="flex items-center justify-center gap-1.5 min-w-[40px] min-h-[40px] px-2.5 text-xs font-semibold text-amber-300 bg-amber-950/40 hover:bg-amber-900/60 rounded-xl border border-amber-800/70 transition-colors cursor-pointer"
+              title="Open workspace join requests"
+              aria-label={`Open workspace join requests; ${pendingRequestsCount} pending`}
             >
               <ShieldCheck className="w-4 h-4 text-amber-400" aria-hidden="true" />
-              <span className="ml-1 font-bold text-[11px]">{pendingRequestsCount}</span>
+              <span className="hidden sm:inline">Requests</span>
+              {pendingRequestsCount > 0 && (
+                <span className="font-bold text-[11px] tabular-nums">{pendingRequestsCount}</span>
+              )}
             </button>
           )}
 
