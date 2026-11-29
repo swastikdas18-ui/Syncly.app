@@ -26,7 +26,7 @@ interface WorkspaceContextType {
   joinCommunity: (
     communityId: string,
     options?: { message?: string; expectedSlug?: string; expectedName?: string }
-  ) => Promise<{ status: string; message: string; request?: { id: string; status: string }; tenant?: Tenant }>;
+  ) => Promise<{ status: string; message?: string; request?: { id: string; status: string }; tenant?: Tenant }>;
   batchJoin: (communityIds: string[]) => Promise<{ success: boolean; joinedCount: number; message: string }>;
   refreshMemberships: () => Promise<void>;
   isLoading: boolean;
