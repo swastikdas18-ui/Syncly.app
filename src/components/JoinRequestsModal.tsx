@@ -31,15 +31,32 @@ export const JoinRequestsModal: React.FC<JoinRequestsModalProps> = ({
 }) => {
   const [requests, setRequests] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [filter, setFilter] = useState<'pending' | 'all'>('pending');
 
   const loadRequests = async () => {
-    if (!activeTenant?.id) return;
+    if (!activeTenant?.id) {
+      setRequests([]);
+      setLoadError('Select a workspace before reviewing join requests.');
+      return;
+    }
     setIsLoading(true);
-    const res = await api.getCommunityRequests(activeTenant.id);
-    setRequests(res.data || []);
-    setIsLoading(false);
+    setLoadError(null);
+    try {
+      const res = await api.getCommunityRequests(activeTenant.id);
+      if (!res.success) {
+        setRequests([]);
+        setLoadError(res.error || 'Unable to load join requests. Please try again.');
+        return;
+      }
+      setRequests(res.data || []);
+    } catch (error: any) {
+      setRequests([]);
+      setLoadError(error?.message || 'Unable to load join requests. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -162,6 +179,21 @@ export const JoinRequestsModal: React.FC<JoinRequestsModalProps> = ({
             <div className="py-12 text-center text-slate-400 flex flex-col items-center gap-2">
               <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
               <span className="text-xs">Loading pending membership requests...</span>
+            </div>
+          ) : loadError ? (
+            <div className="py-12 text-center text-rose-600 flex flex-col items-center justify-center gap-3">
+              <XCircle className="w-7 h-7" />
+              <div>
+                <p className="text-sm font-semibold text-slate-800">Unable to Load Join Requests</p>
+                <p className="text-xs text-slate-500 mt-1 max-w-sm">{loadError}</p>
+              </div>
+              <button
+                type="button"
+                onClick={loadRequests}
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-700"
+              >
+                <RefreshCw className="w-3.5 h-3.5" /> Try Again
+              </button>
             </div>
           ) : filteredRequests.length === 0 ? (
             <div className="py-12 text-center text-slate-500 flex flex-col items-center justify-center gap-3">
