@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Mail, MessageSquare, Send, CheckCircle2, ShieldCheck, Building2 } from 'lucide-react';
+import { ArrowLeft, Mail, MessageSquare, Send, CheckCircle2, AlertCircle } from 'lucide-react';
 
 export default function ContactPage() {
   const [name, setName] = useState('');
@@ -11,16 +11,36 @@ export default function ContactPage() {
   const [message, setMessage] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !email || !message) return;
+    if (!name || !email || !message) {
+      setErrorMessage('Please fill in all required fields.');
+      return;
+    }
+
     setLoading(true);
-    // Client-side confirmation state
-    setTimeout(() => {
-      setLoading(false);
+    setErrorMessage(null);
+
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, subject, message }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to submit inquiry.');
+      }
+
       setSubmitted(true);
-    }, 600);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'An unexpected error occurred. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -57,7 +77,7 @@ export default function ContactPage() {
             </div>
             <h2 className="text-xl font-bold text-slate-100">Inquiry Received</h2>
             <p className="text-sm text-slate-400 max-w-md mx-auto">
-              Thank you for contacting Syncly. Our technical support team will review your inquiry and follow up at{' '}
+              Thank you for contacting Syncly. Our technical support team has logged your inquiry and will follow up at{' '}
               <strong className="text-slate-200 font-medium">{email}</strong> within one business day.
             </p>
             <div className="pt-2">
@@ -71,6 +91,13 @@ export default function ContactPage() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="p-6 sm:p-8 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl space-y-4">
+            {errorMessage && (
+              <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">

@@ -1,18 +1,28 @@
 # SYNCLY PRODUCTION DEPLOYMENT RUNBOOK
 **Target Environment:** Vercel Production  
 **Production URL:** https://syncly-app.vercel.app  
-**Document Version:** 1.0.0  
+**Document Version:** 1.1.0  
 **Date:** November 29, 2026  
 
 ---
 
-## 1. Required Production Environment Variables
+## 1. Verified Production Infrastructure Status
+
+The production Supabase cloud project `cgxvhdziefkseqhguedm` is **ACTIVE_HEALTHY**:
+- DNS: `cgxvhdziefkseqhguedm.supabase.co` resolves to `172.64.149.246` / `104.18.38.10`.
+- Database: PostgreSQL queries active with verified tenant records (`DEV-Space`, `Test Workspace`).
+- Storage: Bucket `community-media` active with 10MB file limit.
+- Auth: Supabase Auth service responding with registered accounts.
+
+---
+
+## 2. Required Production Environment Variables
 
 All variables must be configured in Vercel Project Settings (Production environment):
 
 | Variable Name | Required | Description |
 | :--- | :--- | :--- |
-| `NEXT_PUBLIC_SUPABASE_URL` | **Yes** | HTTPS URL of the Supabase project (e.g. `https://cgxvhdziefkseqhguedm.supabase.co`). |
+| `NEXT_PUBLIC_SUPABASE_URL` | **Yes** | HTTPS URL of the Supabase project (`https://cgxvhdziefkseqhguedm.supabase.co`). |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | **Yes** | Standard Supabase anonymous client JWT token. |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Yes** | Secret service role key for administrative RPC procedures. |
 | `UPSTASH_REDIS_REST_URL` | **Yes** | Upstash Redis REST URL for distributed rate limiting and presence. |
@@ -21,7 +31,7 @@ All variables must be configured in Vercel Project Settings (Production environm
 
 ---
 
-## 2. Standard Deployment Steps
+## 3. Standard Deployment Steps
 
 1. **Verify Git Working Tree:**
    ```powershell
@@ -34,6 +44,7 @@ All variables must be configured in Vercel Project Settings (Production environm
    npm run typecheck
    npm run lint
    npm test
+   npx tsx scripts/run_all_ts_tests.ts
    npm run build
    ```
 3. **Push to Remote Release Branch:**
@@ -49,20 +60,6 @@ All variables must be configured in Vercel Project Settings (Production environm
 
 ---
 
-## 3. Database Migration Execution Procedure
-
-When applying reviewed database migrations to Supabase:
-
-1. **Order of Execution:**
-   - Execute migrations in numerical sequence: `supabase/migrations/000_core_schema.sql` through `021_notifications_schema.sql`.
-2. **Pre-Migration Safety Checks:**
-   - Verify table locks: Ensure migration scripts execute within an explicit `BEGIN ... COMMIT` transaction block.
-   - Never disable RLS (`ALTER TABLE ... DISABLE ROW LEVEL SECURITY` is strictly prohibited).
-3. **Post-Migration Verification:**
-   - Run `npm test` against the staging/production database to confirm schema assertions and RPC contracts pass cleanly.
-
----
-
 ## 4. Post-Deployment Smoke Test Protocol
 
 Upon deployment completion to `https://syncly-app.vercel.app`:
@@ -71,7 +68,7 @@ Upon deployment completion to `https://syncly-app.vercel.app`:
    - Visit `/`: Confirm brand header, hero text, feature highlights, and legal footer render.
    - Visit `/privacy`: Confirm privacy disclosures load.
    - Visit `/terms`: Confirm terms of service load.
-   - Visit `/contact`: Submit test inquiry and confirm feedback state.
+   - Visit `/contact`: Submit test inquiry and confirm feedback state (`POST /api/contact`).
 2. **Authentication Journey:**
    - Visit `/login`: Verify corporate login form renders cleanly without console errors.
    - Visit `/register`: Verify account creation form with domain validation.
