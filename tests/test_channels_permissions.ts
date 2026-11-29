@@ -99,7 +99,6 @@ async function main() {
     }
   });
 
-  const originalOverride = (serverSupabaseModule as any).__setClientFactoryOverride;
   try {
     await run('A regular workspace member receives 403 before channel insert', async () => {
       const mock = createMockSupabase(MEMBER_ID, 'member');
