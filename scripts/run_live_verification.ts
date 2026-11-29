@@ -65,7 +65,7 @@ async function runVerification() {
   await check('POST /api/contact validates and accepts inquiry', async () => {
     const postData = JSON.stringify({
       name: 'Release Verification Agent',
-      email: 'release.verification@syncly.app',
+      email: `release-verification-${Date.now()}@syncly.app`,
       subject: 'Final Launch Smoke Test',
       message: 'Verifying live contact routing pipeline.',
     });
@@ -87,7 +87,7 @@ async function runVerification() {
       req.end();
     });
 
-    if (res.status !== 200) throw new Error(`Status ${res.status}: ${res.text}`);
+    if (res.status !== 201) throw new Error(`Expected 201 after database persistence, received ${res.status}: ${res.text}`);
     if (!res.text.includes('received')) throw new Error('Did not confirm receipt');
   });
 
