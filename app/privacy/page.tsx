@@ -51,11 +51,17 @@ export default function PrivacyPage() {
             When registering and using Syncly, we process:
           </p>
           <ul className="list-disc pl-5 space-y-1.5 text-slate-400">
-            <li><strong className="text-slate-200">Account Credentials:</strong> Corporate email address, full name, and encrypted authentication tokens managed via Supabase Auth.</li>
+            <li><strong className="text-slate-200">Account Information:</strong> Corporate email address, full name, profile information, and authentication/session information managed through Supabase Auth.</li>
             <li><strong className="text-slate-200">Workspace Content:</strong> Channel chat messages, feed posts, comments, reactions, and attachments uploaded by your organization&apos;s verified users.</li>
             <li><strong className="text-slate-200">Membership State:</strong> Roles, join requests, domain restrictions, and workspace preferences.</li>
             <li><strong className="text-slate-200">Contact Inquiries:</strong> Name, email address, subject, and message submitted through the public contact form.</li>
           </ul>
+          <p>
+            Syncly relies on service providers to operate the platform, including Supabase for authentication, database, and storage services, Vercel for application hosting, and Upstash for Redis-based services where configured. Those providers process information as needed to deliver their services under their respective terms and privacy materials.
+          </p>
+          <p>
+            Contact form submissions are saved in a restricted database table. They are not available to anonymous or ordinary authenticated client sessions. Access is limited to trusted server-side operations.
+          </p>
         </section>
 
         <section className="space-y-4 text-sm text-slate-300 leading-relaxed border-t border-slate-800/80 pt-6">
