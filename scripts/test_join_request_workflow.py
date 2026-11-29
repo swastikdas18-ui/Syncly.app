@@ -53,6 +53,9 @@ def run_tests():
     with open('lib/context/WorkspaceContext.tsx', 'r', encoding='utf-8') as f:
         workspace_context_src = f.read()
 
+    with open('components/navigation/Sidebar.tsx', 'r', encoding='utf-8') as f:
+        sidebar_src = f.read()
+
     with open('app/api/communities/search/route.ts', 'r', encoding='utf-8') as f:
         search_route_src = f.read()
 
@@ -350,6 +353,16 @@ def run_tests():
         "Incoming Requests · Admin Review Console" in modal_src and
         "Your own applications appear in Explore." in modal_src,
         "Separates applications submitted by the current user from requests to review"
+    )
+
+    check(
+        "CTX-03",
+        "STATIC_SOURCE_ASSERTION",
+        "Sidebar workspace label uses the same verified WorkspaceContext as the header",
+        "membershipStatus === 'success' && Boolean(activeCommunity?.id)" in sidebar_src and
+        "useTenant" not in sidebar_src and
+        "activeTenant" not in sidebar_src,
+        "Removes the last stale AuthContext fallback from the visible workspace switcher"
     )
 
     # --- PHASE 4: Simulated Unit Contract Tests ---
