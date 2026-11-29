@@ -279,7 +279,7 @@ class SynclyApiClient {
       return json;
     } catch (e: any) {
       console.error('API joinCommunity error:', e);
-      return { success: false, status: 'pending', message: e.message || 'Error joining community' };
+      return { success: false, status: 'error', message: e.message || 'Error joining community' };
     }
   }
 
