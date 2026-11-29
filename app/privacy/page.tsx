@@ -38,10 +38,10 @@ export default function PrivacyPage() {
         <section className="space-y-4 text-sm text-slate-300 leading-relaxed border-t border-slate-800/80 pt-6">
           <h2 className="text-lg font-bold text-slate-100">1. Architectural Multi-Tenant Isolation</h2>
           <p>
-            Syncly is engineered on a strict tenant-isolated architecture. Every corporate organization operates within an isolated cryptographic partition backed by PostgreSQL Row-Level Security (RLS). All database queries, messages, member rosters, posts, and media records require verified authentication and explicit tenant membership.
+            Syncly separates workspace data using PostgreSQL Row-Level Security (RLS), authenticated application routes, and workspace membership checks. These controls are designed to restrict users to the workspaces they are authorized to access. The effectiveness of these controls also depends on correct configuration and operation of the application and its hosting providers.
           </p>
           <p>
-            Users from one workspace cannot query, receive, or discover data belonging to another workspace under any circumstance.
+            We do not represent that any technical system can guarantee absolute prevention of unauthorized access. We maintain access controls intended to prevent cross-workspace data exposure and review issues reported to us.
           </p>
         </section>
 
@@ -53,28 +53,29 @@ export default function PrivacyPage() {
           <ul className="list-disc pl-5 space-y-1.5 text-slate-400">
             <li><strong className="text-slate-200">Account Credentials:</strong> Corporate email address, full name, and encrypted authentication tokens managed via Supabase Auth.</li>
             <li><strong className="text-slate-200">Workspace Content:</strong> Channel chat messages, feed posts, comments, reactions, and attachments uploaded by your organization&apos;s verified users.</li>
-            <li><strong className="text-slate-200">Membership State:</strong> Roles (Owner, Admin, Member), join requests, domain verification records, and workspace preferences.</li>
+            <li><strong className="text-slate-200">Membership State:</strong> Roles, join requests, domain restrictions, and workspace preferences.</li>
+            <li><strong className="text-slate-200">Contact Inquiries:</strong> Name, email address, subject, and message submitted through the public contact form.</li>
           </ul>
         </section>
 
         <section className="space-y-4 text-sm text-slate-300 leading-relaxed border-t border-slate-800/80 pt-6">
           <h2 className="text-lg font-bold text-slate-100">3. Media and Storage Security</h2>
           <p>
-            All media uploaded to the platform is stored in encrypted, tenant-scoped storage buckets with restricted access policies. Download URLs are signed with short expiration windows and authenticated against user permissions before delivery.
+            Workspace media is stored in a private Supabase Storage bucket. Application download routes check the requesting user's access before returning a file. The bucket currently accepts JPEG, PNG, GIF, WebP, and PDF files up to 10 MB. Do not upload information you are not authorized to share.
           </p>
         </section>
 
         <section className="space-y-4 text-sm text-slate-300 leading-relaxed border-t border-slate-800/80 pt-6">
           <h2 className="text-lg font-bold text-slate-100">4. Data Ownership &amp; Retention</h2>
           <p>
-            Your organization retains full ownership of its data. Syncly does not sell, license, or monetize customer content, communications, or personal information. Workspace administrators retain the capability to manage user access, remove content, or delete their organization&apos;s workspace.
+            Workspace content is processed to provide the collaboration features requested by the organization. Workspace administrators can manage membership and content through the features made available to them. Account and workspace deletion, backups, and operational logs may be subject to technical, legal, and provider retention requirements. Specific retention periods should be confirmed with the service operator before relying on a deletion request.
           </p>
         </section>
 
         <section className="space-y-4 text-sm text-slate-300 leading-relaxed border-t border-slate-800/80 pt-6">
           <h2 className="text-lg font-bold text-slate-100">5. Contact &amp; Inquiries</h2>
           <p>
-            For privacy inquiries, audit requirements, or data export requests, please contact your organization administrator or reach out through our support channel at{' '}
+            For privacy inquiries, audit requirements, or data export requests, please contact your organization administrator or submit a message through the{' '}
             <Link href="/contact" className="text-indigo-400 hover:text-indigo-300 font-medium underline">
               Syncly Support
             </Link>.
