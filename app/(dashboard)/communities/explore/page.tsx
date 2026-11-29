@@ -3,7 +3,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useWorkspace } from '@/lib/context/WorkspaceContext.tsx';
-import { useTenant } from '@/lib/context/AuthContext.tsx';
 import { api } from '@/src/lib/api.ts';
 
 interface Community {
@@ -15,6 +14,7 @@ interface Community {
   members_count: number;
   hasPendingRequest?: boolean;
   pendingRequestId?: string;
+  hasActiveAdmin?: boolean;
 }
 
 export default function ExploreCommunitiesPage() {
@@ -29,7 +29,6 @@ export default function ExploreCommunitiesPage() {
     membershipStatus,
     membershipError,
   } = useWorkspace();
-  const { activeTenant } = useTenant();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [switchError, setSwitchError] = useState<string | null>(null);
@@ -58,9 +57,10 @@ export default function ExploreCommunitiesPage() {
             slug: t.slug,
             description: t.tagline || t.description || 'Corporate Workspace',
             industry: t.industry || 'General',
-            members_count: Number(t.memberCount ?? t.members_count) || 1,
+            members_count: Number(t.memberCount ?? t.members_count ?? 0),
             hasPendingRequest: Boolean(t.hasPendingRequest),
             pendingRequestId: t.pendingRequestId || undefined,
+            hasActiveAdmin: Boolean(t.hasActiveAdmin),
           })));
         }
       } catch (error) {
@@ -83,11 +83,12 @@ export default function ExploreCommunitiesPage() {
       slug: t.slug,
       description: t.tagline || (t as any).description || 'Corporate Workspace',
       industry: (t as any).industry || 'General',
-      members_count: (t as any).memberCount || (t as any).members_count || 1,
+      members_count: Number((t as any).memberCount ?? (t as any).members_count ?? 0),
+      hasActiveAdmin: Boolean((t as any).hasActiveAdmin),
     }));
   }, [allCommunities]);
 
-  const activeWorkspaceId = activeTenant?.id || activeCommunity?.id || '';
+  const activeWorkspaceId = membershipStatus === 'success' ? activeCommunity?.id || '' : '';
   const joinedIds = useMemo(() => new Set(joinedCommunities.map(c => c.id)), [joinedCommunities]);
   const communitiesToDisplay = discoveredCommunities ?? initialCommunities;
 
@@ -246,6 +247,11 @@ export default function ExploreCommunitiesPage() {
                   <p className="text-xs text-zinc-400 line-clamp-2 mb-4 leading-relaxed">
                     {community.description}
                   </p>
+                  {community.hasPendingRequest && community.hasActiveAdmin === false && (
+                    <p className="mb-3 text-[11px] leading-relaxed text-amber-300">
+                      No active workspace owner or admin is assigned. This request cannot be reviewed until ownership is restored.
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-zinc-800/60">
@@ -272,7 +278,7 @@ export default function ExploreCommunitiesPage() {
                       aria-label="Join request pending administrator review"
                       className="text-xs px-3 py-1.5 rounded-lg bg-amber-500/10 text-amber-300 border border-amber-500/20 font-medium"
                     >
-                      Request Pending
+                      {community.hasActiveAdmin === false ? 'Pending · No Admin' : 'Request Pending'}
                     </span>
                   ) : membershipStatus === 'loading' || membershipStatus === 'idle' ? (
                     <span className="text-xs px-3 py-1.5 rounded-lg bg-zinc-800 text-zinc-400 font-medium">

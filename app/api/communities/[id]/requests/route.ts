@@ -76,6 +76,9 @@ export async function GET(
       id,
       community_id,
       user_id,
+      user_email,
+      user_name,
+      message,
       status,
       created_at,
       reviewed_at
@@ -87,13 +90,15 @@ export async function GET(
     return NextResponse.json({ error: 'Failed to load join requests.' }, { status: 500 });
   }
 
-  // Load requester profiles
+  // Requester email/name/message are captured on the request row when the request is
+  // submitted. The profiles table intentionally has no email column; only fetch the
+  // optional display name/avatar from its canonical columns.
   const userIds = Array.from(new Set((requests || []).map((r: any) => r.user_id).filter(Boolean)));
-  let profileMap: Record<string, { email?: string; full_name?: string }> = {};
+  let profileMap: Record<string, { full_name?: string; avatar_url?: string }> = {};
 
   if (userIds.length > 0) {
     const { data: profiles, error: profileErr } = await (adminClient.from('profiles') as any)
-      .select('id, email, full_name')
+      .select('id, full_name, avatar_url')
       .in('id', userIds);
 
     if (profileErr) {
@@ -115,16 +120,18 @@ export async function GET(
     id: r.id,
     communityId: r.community_id,
     userId: r.user_id,
-    userEmail: profileMap[r.user_id]?.email || '',
-    userName: profileMap[r.user_id]?.full_name || 'Anonymous User',
+    userEmail: r.user_email || '',
+    userName: r.user_name || profileMap[r.user_id]?.full_name || 'Anonymous User',
+    userAvatar: profileMap[r.user_id]?.avatar_url || '',
+    message: r.message || '',
     status: r.status,
     createdAt: r.created_at,
     reviewedAt: r.reviewed_at,
     // Keep snake_case for DB clients
     community_id: r.community_id,
     user_id: r.user_id,
-    user_email: profileMap[r.user_id]?.email || '',
-    user_name: profileMap[r.user_id]?.full_name || 'Anonymous User',
+    user_email: r.user_email || '',
+    user_name: r.user_name || profileMap[r.user_id]?.full_name || 'Anonymous User',
     created_at: r.created_at,
     reviewed_at: r.reviewed_at,
   }));

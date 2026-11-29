@@ -20,7 +20,6 @@ import {
   Check,
   ChevronDown
 } from 'lucide-react';
-import { useTenant } from '@/lib/context/AuthContext.tsx';
 import { useWorkspace } from '@/lib/context/WorkspaceContext.tsx';
 
 interface SidebarProps {
@@ -46,12 +45,11 @@ export function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { activeTenant } = useTenant();
-  const { activeCommunity, joinedCommunities, switchCommunity } = useWorkspace();
+  const { activeCommunity, joinedCommunities, switchCommunity, membershipStatus } = useWorkspace();
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
 
-  const hasConnectedWorkspace = Boolean(activeCommunity?.id || activeTenant?.id);
-  const tenantName = activeCommunity?.name || activeTenant?.name || (hasConnectedWorkspace ? 'Workspace' : 'No Workspace');
+  const hasConnectedWorkspace = membershipStatus === 'success' && Boolean(activeCommunity?.id);
+  const tenantName = activeCommunity?.name || (membershipStatus === 'loading' ? 'Loading workspace' : 'No Workspace');
 
   const navItems = [
     {
@@ -219,7 +217,7 @@ export function Sidebar({
                 </div>
                 <div className="max-h-48 overflow-y-auto py-1 space-y-0.5">
                   {joinedCommunities.map((c) => {
-                    const isSelected = c.id === (activeTenant?.id || activeCommunity?.id);
+                    const isSelected = c.id === activeCommunity?.id;
                     return (
                       <button
                         key={c.id}

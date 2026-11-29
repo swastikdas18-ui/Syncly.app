@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Users, 
   X, 
@@ -34,17 +34,25 @@ export const JoinRequestsModal: React.FC<JoinRequestsModalProps> = ({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [filter, setFilter] = useState<'pending' | 'all'>('pending');
+  const requestSequenceRef = useRef(0);
+  const activeWorkspaceIdRef = useRef(activeTenant?.id || null);
+  activeWorkspaceIdRef.current = activeTenant?.id || null;
 
-  const loadRequests = async () => {
-    if (!activeTenant?.id) {
+  const loadRequests = useCallback(async (workspaceId: string | undefined = activeTenant?.id) => {
+    const requestSequence = ++requestSequenceRef.current;
+    if (!workspaceId) {
       setRequests([]);
+      setIsLoading(false);
       setLoadError('Select a workspace before reviewing join requests.');
       return;
     }
+
     setIsLoading(true);
+    setRequests([]);
     setLoadError(null);
     try {
-      const res = await api.getCommunityRequests(activeTenant.id);
+      const res = await api.getCommunityRequests(workspaceId);
+      if (requestSequence !== requestSequenceRef.current) return;
       if (!res.success) {
         setRequests([]);
         setLoadError(res.error || 'Unable to load join requests. Please try again.');
@@ -52,36 +60,52 @@ export const JoinRequestsModal: React.FC<JoinRequestsModalProps> = ({
       }
       setRequests(res.data || []);
     } catch (error: any) {
+      if (requestSequence !== requestSequenceRef.current) return;
       setRequests([]);
       setLoadError(error?.message || 'Unable to load join requests. Please try again.');
     } finally {
-      setIsLoading(false);
+      if (requestSequence === requestSequenceRef.current) {
+        setIsLoading(false);
+      }
     }
-  };
+  }, [activeTenant?.id]);
 
   useEffect(() => {
     if (isOpen) {
-      loadRequests();
+      void loadRequests(activeTenant?.id);
     }
-  }, [isOpen, activeTenant?.id]);
+    return () => {
+      requestSequenceRef.current += 1;
+    };
+  }, [isOpen, activeTenant?.id, loadRequests]);
 
   if (!isOpen) return null;
 
   const handleReview = async (requestId: string, action: 'approve' | 'reject') => {
+    const workspaceId = activeTenant?.id;
+    if (!workspaceId || processingId) return;
+
     setProcessingId(requestId);
-    const res = await api.reviewCommunityRequest(activeTenant.id, requestId, action);
-    setProcessingId(null);
-    if (res.success) {
-      setRequests((prev) =>
-        prev.map((r) =>
-          r.id === requestId
-            ? { ...r, status: action === 'approve' ? 'approved' : 'rejected' }
-            : r
-        )
-      );
-      onRequestReviewed?.();
-    } else {
-      alert(res.message || 'Failed to process request');
+    try {
+      const res = await api.reviewCommunityRequest(workspaceId, requestId, action);
+      // A workspace switch while this request was processing must not mutate the new queue.
+      if (activeWorkspaceIdRef.current !== workspaceId) return;
+      if (res.success) {
+        setRequests((prev) =>
+          prev.map((r) =>
+            r.id === requestId
+              ? { ...r, status: action === 'approve' ? 'approved' : 'rejected' }
+              : r
+          )
+        );
+        onRequestReviewed?.();
+      } else {
+        alert(res.message || 'Failed to process request');
+      }
+    } finally {
+      if (activeWorkspaceIdRef.current === workspaceId) {
+        setProcessingId(null);
+      }
     }
   };
 
@@ -117,7 +141,7 @@ export const JoinRequestsModal: React.FC<JoinRequestsModalProps> = ({
                 <Building2 className="w-3.5 h-3.5 text-slate-400" />
                 <span>{activeTenant.name}</span>
                 <span>·</span>
-                <span>Admin Review Console</span>
+                <span>Incoming Requests · Admin Review Console</span>
               </p>
             </div>
           </div>
@@ -125,7 +149,7 @@ export const JoinRequestsModal: React.FC<JoinRequestsModalProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={loadRequests}
+              onClick={() => void loadRequests(activeTenant?.id)}
               disabled={isLoading}
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/50 transition-colors"
               title="Refresh requests"
@@ -168,8 +192,8 @@ export const JoinRequestsModal: React.FC<JoinRequestsModalProps> = ({
               All Requests ({requests.length})
             </button>
           </div>
-          <span className="text-[11px] text-slate-400 hidden sm:inline">
-            Approving grants employee role and channel access
+          <span className="text-[11px] text-slate-400 hidden sm:inline text-right max-w-sm">
+            Review applications submitted by other accounts to {activeTenant.name}. Your own applications appear in Explore.
           </span>
         </div>
 
@@ -189,7 +213,7 @@ export const JoinRequestsModal: React.FC<JoinRequestsModalProps> = ({
               </div>
               <button
                 type="button"
-                onClick={loadRequests}
+                onClick={() => void loadRequests(activeTenant?.id)}
                 className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-700"
               >
                 <RefreshCw className="w-3.5 h-3.5" /> Try Again

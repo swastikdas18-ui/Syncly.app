@@ -38,6 +38,9 @@ def run_tests():
     with open('app/api/communities/[id]/requests/[requestId]/review/route.ts', 'r', encoding='utf-8') as f:
         rev_src = f.read()
 
+    with open('app/api/communities/[id]/requests/route.ts', 'r', encoding='utf-8') as f:
+        requests_src = f.read()
+
     with open('src/components/JoinRequestsModal.tsx', 'r', encoding='utf-8') as f:
         modal_src = f.read()
 
@@ -46,6 +49,37 @@ def run_tests():
 
     with open('app/(dashboard)/communities/explore/page.tsx', 'r', encoding='utf-8') as f:
         explore_src = f.read()
+
+    with open('app/(dashboard)/layout.tsx', 'r', encoding='utf-8') as f:
+        layout_src = f.read()
+
+    with open('lib/context/WorkspaceContext.tsx', 'r', encoding='utf-8') as f:
+        workspace_context_src = f.read()
+
+    with open('components/navigation/Sidebar.tsx', 'r', encoding='utf-8') as f:
+        sidebar_src = f.read()
+
+    with open('app/api/communities/search/route.ts', 'r', encoding='utf-8') as f:
+        search_route_src = f.read()
+
+    check(
+        "API-REQ-01",
+        "STATIC_SOURCE_ASSERTION",
+        "Join-request listing reads requester email/name/message from columns that exist on community_join_requests",
+        "user_email" in requests_src and "user_name" in requests_src and "message" in requests_src and
+        ".select('id, full_name, avatar_url')" in requests_src,
+        "The GET requests endpoint no longer selects the nonexistent profiles.email column"
+    )
+
+    check(
+        "API-REQ-02",
+        "STATIC_SOURCE_ASSERTION",
+        "Join-request listing uses only real profiles columns for optional avatar enrichment",
+        ".select('id, email, full_name')" not in requests_src and
+        "profileMap[r.user_id]?.email" not in requests_src and
+        "userAvatar: profileMap[r.user_id]?.avatar_url" in requests_src,
+        "Avoids PostgreSQL 42703 on profiles.email while preserving requester display data"
+    )
 
     # --- PHASE 1: SQL Function Hardening & Atomic Transaction Guarantees ---
 
@@ -276,6 +310,81 @@ def run_tests():
         "Network errors are not misreported as successful pending join requests",
         "return { success: false, status: 'error'" in api_src,
         "Only server-confirmed pending responses produce Request Pending UI"
+    )
+
+    check(
+        "JOIN-UX-06",
+        "STATIC_SOURCE_ASSERTION",
+        "Directory responses use real membership aggregates rather than hardcoded member counts",
+        "getWorkspaceDirectoryStats" in search_route_src and
+        "memberCount: workspaceStats?.memberCount ?? 0" in search_route_src and
+        "hasActiveAdmin: workspaceStats?.hasActiveAdmin ?? false" in search_route_src,
+        "Zero-member workspaces no longer display a fabricated member"
+    )
+
+    check(
+        "JOIN-UX-07",
+        "STATIC_SOURCE_ASSERTION",
+        "Pending request cards explain when the target workspace has no active reviewer",
+        "hasActiveAdmin" in explore_src and
+        "No active workspace owner or admin is assigned" in explore_src,
+        "Applicants are not told an ownerless request is normally reviewable"
+    )
+
+    check(
+        "JOIN-UX-08",
+        "STATIC_SOURCE_ASSERTION",
+        "New pending requests are blocked when the workspace has no owner/admin reviewer",
+        "WORKSPACE_HAS_NO_REVIEW_ADMIN" in join_src and "reviewerCount" in join_src,
+        "Prevents additional unreviewable requests"
+    )
+
+    check(
+        "CTX-01",
+        "STATIC_SOURCE_ASSERTION",
+        "WorkspaceContext restores the stored workspace only after validating it against memberships",
+        "storedPreferredIds" in workspace_context_src and
+        "enrichedJoined.some((community) => community.id === candidateId)" in workspace_context_src,
+        "Avoids resetting to an unrelated first membership on page load"
+    )
+
+    check(
+        "CTX-02",
+        "STATIC_SOURCE_ASSERTION",
+        "Dashboard review modal and privileges use only the selected verified WorkspaceContext membership",
+        "membershipStatus === 'success' ? activeCommunity : null" in layout_src and
+        "activeWorkspace?.userRole || 'employee'" in layout_src and
+        "profile?.role as any" not in layout_src,
+        "Prevents stale AuthContext/profile role from selecting another workspace queue"
+    )
+
+    check(
+        "MODAL-01",
+        "STATIC_SOURCE_ASSERTION",
+        "Stale responses from a previously selected workspace cannot overwrite the current request queue",
+        "requestSequenceRef" in modal_src and
+        "requestSequence !== requestSequenceRef.current" in modal_src and
+        "activeWorkspaceIdRef.current !== workspaceId" in modal_src,
+        "Protects the queue when workspaces change while a request is loading or processing"
+    )
+
+    check(
+        "MODAL-02",
+        "STATIC_SOURCE_ASSERTION",
+        "Admin review queue clearly identifies that it contains incoming requests for the selected workspace",
+        "Incoming Requests · Admin Review Console" in modal_src and
+        "Your own applications appear in Explore." in modal_src,
+        "Separates applications submitted by the current user from requests to review"
+    )
+
+    check(
+        "CTX-03",
+        "STATIC_SOURCE_ASSERTION",
+        "Sidebar workspace label uses the same verified WorkspaceContext as the header",
+        "membershipStatus === 'success' && Boolean(activeCommunity?.id)" in sidebar_src and
+        "useTenant" not in sidebar_src and
+        "activeTenant" not in sidebar_src,
+        "Removes the last stale AuthContext fallback from the visible workspace switcher"
     )
 
     # --- PHASE 4: Simulated Unit Contract Tests ---
