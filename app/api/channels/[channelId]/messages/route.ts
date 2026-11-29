@@ -105,7 +105,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
       if (simulationError) throw simulationError;
       simulatedMessages = (simulationRows || []).map((message: any) => {
         const userInitials = message.agent_name
-          .split(/\\s+/)
+          .split(/\s+/)
           .map((part: string) => part[0])
           .join('')
           .slice(0, 2)
