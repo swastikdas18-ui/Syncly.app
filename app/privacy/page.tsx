@@ -1,0 +1,90 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { ShieldCheck, ArrowLeft, Lock } from 'lucide-react';
+
+export const metadata: Metadata = {
+  title: 'Privacy Policy — Syncly',
+  description: 'Syncly privacy policy, tenant data isolation principles, and enterprise information handling standards.',
+};
+
+export default function PrivacyPage() {
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col selection:bg-indigo-500/30 selection:text-indigo-200">
+      <header className="h-16 border-b border-slate-800/80 px-4 sm:px-8 flex items-center justify-between bg-slate-950/80 backdrop-blur-xl">
+        <Link href="/" className="flex items-center gap-2 text-xs font-semibold text-slate-400 hover:text-slate-200 transition-colors">
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Syncly Home</span>
+        </Link>
+        <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
+          <ShieldCheck className="w-4 h-4 text-teal-400" />
+          <span>Security &amp; Privacy</span>
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-4xl mx-auto px-4 sm:px-8 py-12 space-y-8">
+        <div className="space-y-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/10 border border-teal-500/20 text-teal-400 text-xs font-medium">
+            <Lock className="w-3.5 h-3.5" />
+            <span>Enterprise Data Handling Standard</span>
+          </div>
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-100">
+            Privacy Policy
+          </h1>
+          <p className="text-sm text-slate-400">
+            Last updated: November 29, 2026. Effective for all registered Syncly organizations and users.
+          </p>
+        </div>
+
+        <section className="space-y-4 text-sm text-slate-300 leading-relaxed border-t border-slate-800/80 pt-6">
+          <h2 className="text-lg font-bold text-slate-100">1. Architectural Multi-Tenant Isolation</h2>
+          <p>
+            Syncly is engineered on a strict tenant-isolated architecture. Every corporate organization operates within an isolated cryptographic partition backed by PostgreSQL Row-Level Security (RLS). All database queries, messages, member rosters, posts, and media records require verified authentication and explicit tenant membership.
+          </p>
+          <p>
+            Users from one workspace cannot query, receive, or discover data belonging to another workspace under any circumstance.
+          </p>
+        </section>
+
+        <section className="space-y-4 text-sm text-slate-300 leading-relaxed border-t border-slate-800/80 pt-6">
+          <h2 className="text-lg font-bold text-slate-100">2. Information Collection and Use</h2>
+          <p>
+            When registering and using Syncly, we process:
+          </p>
+          <ul className="list-disc pl-5 space-y-1.5 text-slate-400">
+            <li><strong className="text-slate-200">Account Credentials:</strong> Corporate email address, full name, and encrypted authentication tokens managed via Supabase Auth.</li>
+            <li><strong className="text-slate-200">Workspace Content:</strong> Channel chat messages, feed posts, comments, reactions, and attachments uploaded by your organization&apos;s verified users.</li>
+            <li><strong className="text-slate-200">Membership State:</strong> Roles (Owner, Admin, Member), join requests, domain verification records, and workspace preferences.</li>
+          </ul>
+        </section>
+
+        <section className="space-y-4 text-sm text-slate-300 leading-relaxed border-t border-slate-800/80 pt-6">
+          <h2 className="text-lg font-bold text-slate-100">3. Media and Storage Security</h2>
+          <p>
+            All media uploaded to the platform is stored in encrypted, tenant-scoped storage buckets with restricted access policies. Download URLs are signed with short expiration windows and authenticated against user permissions before delivery.
+          </p>
+        </section>
+
+        <section className="space-y-4 text-sm text-slate-300 leading-relaxed border-t border-slate-800/80 pt-6">
+          <h2 className="text-lg font-bold text-slate-100">4. Data Ownership &amp; Retention</h2>
+          <p>
+            Your organization retains full ownership of its data. Syncly does not sell, license, or monetize customer content, communications, or personal information. Workspace administrators retain the capability to manage user access, remove content, or delete their organization&apos;s workspace.
+          </p>
+        </section>
+
+        <section className="space-y-4 text-sm text-slate-300 leading-relaxed border-t border-slate-800/80 pt-6">
+          <h2 className="text-lg font-bold text-slate-100">5. Contact &amp; Inquiries</h2>
+          <p>
+            For privacy inquiries, audit requirements, or data export requests, please contact your organization administrator or reach out through our support channel at{' '}
+            <Link href="/contact" className="text-indigo-400 hover:text-indigo-300 font-medium underline">
+              Syncly Support
+            </Link>.
+          </p>
+        </section>
+      </main>
+
+      <footer className="border-t border-slate-800/80 py-6 px-4 sm:px-8 text-center text-xs text-slate-500">
+        <p>&copy; {new Date().getFullYear()} Syncly.app. Enterprise Communication Platform.</p>
+      </footer>
+    </div>
+  );
+}

@@ -416,9 +416,9 @@ export default function NewCommunityPage() {
                 className="mt-0.5 rounded border-slate-700 text-indigo-600 focus:ring-indigo-500"
               />
               <div className="text-xs">
-                <span className="font-semibold text-slate-200 block">Require Administrator Approval (Globex Pattern)</span>
+                <span className="font-semibold text-slate-200 block">Require Administrator Approval</span>
                 <span className="text-slate-400 mt-0.5 block">
-                  New applicants from verified domains are queued in a review holding state until approved by an administrator via the canonical atomic RPC.
+                  New applicants from verified domains are queued in a review holding state until explicitly approved by an administrator.
                 </span>
               </div>
             </label>

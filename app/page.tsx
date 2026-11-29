@@ -146,9 +146,10 @@ export default function RootLandingPage() {
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
           <p>&copy; {new Date().getFullYear()} Syncly.app. Enterprise Communication Platform.</p>
           <div className="flex items-center gap-4 text-slate-400">
+            <Link href="/privacy" className="hover:text-slate-200 transition-colors">Privacy Policy</Link>
+            <Link href="/terms" className="hover:text-slate-200 transition-colors">Terms of Service</Link>
+            <Link href="/contact" className="hover:text-slate-200 transition-colors">Contact Support</Link>
             <Link href="/login" className="hover:text-slate-200 transition-colors">Sign In</Link>
-            <Link href="/register" className="hover:text-slate-200 transition-colors">Create Account</Link>
-            <Link href="/forgot-password" className="hover:text-slate-200 transition-colors">Password Recovery</Link>
           </div>
         </div>
       </footer>

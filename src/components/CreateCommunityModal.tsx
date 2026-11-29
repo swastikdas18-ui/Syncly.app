@@ -214,7 +214,7 @@ export const CreateCommunityModal: React.FC<CreateCommunityModalProps> = ({
                 required
                 value={name}
                 onChange={(e) => handleNameChange(e.target.value)}
-                placeholder="e.g. Stripe Engineering, Acme Global, Globex AI"
+                placeholder="e.g. Design Systems, Cloud Engineering, Product Ops"
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
             </div>

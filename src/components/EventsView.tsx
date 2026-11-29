@@ -93,11 +93,11 @@ export function EventsView({ currentTenant }: EventsViewProps) {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-            {/* PREVIEW NOTICE BANNER */}
+      {/* Information Banner */}
       <div className="rounded-xl border border-indigo-500/30 bg-indigo-950/30 p-3.5 text-xs text-indigo-300 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-indigo-400 shrink-0" />
-          <span><strong>Feature Preview:</strong> Events and workshop schedules are currently in read-only discovery. Full persistent RSVP and calendar sync will arrive in Syncly v0.2.0.</span>
+          <span><strong>Workspace Schedule:</strong> Browse scheduled company all-hands, technical workshops, and team learning sessions for your organization.</span>
         </div>
       </div>
 

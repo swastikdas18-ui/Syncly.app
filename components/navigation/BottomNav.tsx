@@ -30,7 +30,7 @@ export function BottomNav({
   currentTab, 
   onTabChange, 
   unreadChatCount = 0, 
-  unreadNotifsCount = 2 
+  unreadNotifsCount = 0 
 }: BottomNavProps) {
   const router = useRouter();
   const pathname = usePathname();
