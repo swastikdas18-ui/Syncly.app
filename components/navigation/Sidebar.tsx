@@ -217,7 +217,7 @@ export function Sidebar({
                 </div>
                 <div className="max-h-48 overflow-y-auto py-1 space-y-0.5">
                   {joinedCommunities.map((c) => {
-                    const isSelected = c.id === (activeTenant?.id || activeCommunity?.id);
+                    const isSelected = c.id === activeCommunity?.id;
                     return (
                       <button
                         key={c.id}
