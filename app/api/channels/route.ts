@@ -3,6 +3,7 @@ import { getVerifiedAuthContext } from '@/lib/auth/server.ts';
 import { handleAuthErrors } from '@/lib/auth/guard.ts';
 import { createClient } from '@/lib/supabase/server.ts';
 import { Channel } from '@/src/types.ts';
+import { canManageWorkspaceChannels } from '@/lib/auth/permissions.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,17 +52,27 @@ export async function POST(request: NextRequest) {
 
   const tenantId = auth.activeTenantId!;
 
+  // Match the database channels_insert_policy. Do not rely on the RLS error
+  // alone to explain a predictable role denial to the client.
+  if (!canManageWorkspaceChannels(auth.role)) {
+    return NextResponse.json(
+      { error: 'Only workspace owners, admins, or moderators can create channels. Ask a workspace manager to create this channel.' },
+      { status: 403 }
+    );
+  }
+
   try {
     const body = await request.json();
-    const name = body?.name?.trim()?.toLowerCase()?.replace(/[^a-z0-9-_]/g, '-');
-    const description = body?.description?.trim() || '';
-    const isPrivate = Boolean(body?.isPrivate);
+    const rawName = typeof body?.name === 'string' ? body.name.trim() : '';
+    const name = rawName.toLowerCase().replace(/[^a-z0-9-_]/g, '-');
+    const description = typeof body?.description === 'string' ? body.description.trim() : '';
+    const isPrivate = body?.isPrivate === true;
 
     if (!name) {
       return NextResponse.json({ error: 'Channel name is required.' }, { status: 400 });
     }
 
-    const channelId = body?.id?.trim() || name;
+    const channelId = typeof body?.id === 'string' && body.id.trim() ? body.id.trim() : name;
     const supabase = await createClient(request);
 
     const { data: newCh, error } = await (supabase.from('channels') as any)
@@ -76,7 +87,22 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) {
-      return NextResponse.json({ error: 'Failed to create channel: ' + error.message }, { status: 500 });
+      // RLS remains the final authority; translate its permission rejection
+      // into HTTP 403 rather than incorrectly reporting an internal server error.
+      if (error.code === '42501') {
+        return NextResponse.json(
+          { error: 'Your workspace role does not permit channel creation.' },
+          { status: 403 }
+        );
+      }
+      if (error.code === '23505') {
+        return NextResponse.json(
+          { error: 'A channel with this name already exists in this workspace.' },
+          { status: 409 }
+        );
+      }
+      console.error('[Channels] Failed to create channel:', error.code || 'unknown database error');
+      return NextResponse.json({ error: 'Failed to create channel. Please try again.' }, { status: 500 });
     }
 
     const createdChannel: Channel = {
