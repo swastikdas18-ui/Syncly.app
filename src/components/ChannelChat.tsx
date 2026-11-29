@@ -20,6 +20,7 @@ import { api } from '../lib/api.ts';
 import { normalizeMediaUrls } from '../lib/mediaUrls.ts';
 import { useAuth } from '@/lib/context/AuthContext.tsx';
 import { useWorkspace } from '@/lib/context/WorkspaceContext.tsx';
+import { canManageWorkspaceChannels } from '@/lib/auth/permissions.ts';
 
 interface ChannelChatProps {
   channels: Channel[];
@@ -38,6 +39,7 @@ export const ChannelChat: React.FC<ChannelChatProps> = ({
 }) => {
   const { session, profile } = useAuth();
   const {
+    activeCommunity,
     presenceUsers,
     presenceConnectionState,
     myPresenceStatus,
@@ -54,6 +56,8 @@ export const ChannelChat: React.FC<ChannelChatProps> = ({
   const [newChannelPrivate, setNewChannelPrivate] = useState(false);
 
   const myStatus = myPresenceStatus;
+  const canManageChannels = canManageWorkspaceChannels(activeCommunity?.userRole);
+  const [channelCreateError, setChannelCreateError] = useState<string | null>(null);
   const [isStatusDropdownOpen, setIsStatusDropdownOpen] = useState(false);
 
   // Mention Dropdown State
@@ -188,6 +192,7 @@ export const ChannelChat: React.FC<ChannelChatProps> = ({
   const handleCreateChannel = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newChannelName.trim()) return;
+    setChannelCreateError(null);
 
     const created = await api.createChannel({
       name: newChannelName.trim(),
@@ -202,6 +207,8 @@ export const ChannelChat: React.FC<ChannelChatProps> = ({
       setNewChannelName('');
       setNewChannelDesc('');
       setNewChannelPrivate(false);
+    } else {
+      setChannelCreateError('Channel could not be created. Check your workspace role or ask an owner/admin to help.');
     }
   };
 
@@ -405,17 +412,20 @@ export const ChannelChat: React.FC<ChannelChatProps> = ({
           <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
             Channels ({channels.length})
           </span>
-          <button
-            type="button"
-            onClick={() => {
-              if (isMobileDrawer) setIsMobileSidebarOpen(false);
-              setIsNewChannelModalOpen(true);
-            }}
-            className="p-1 text-slate-400 hover:text-slate-300 hover:bg-slate-800/80 rounded transition-colors cursor-pointer"
-            title="Create new channel"
-          >
-            <Plus className="w-3.5 h-3.5" />
-          </button>
+          {canManageChannels && (
+            <button
+              type="button"
+              onClick={() => {
+                if (isMobileDrawer) setIsMobileSidebarOpen(false);
+                setChannelCreateError(null);
+                setIsNewChannelModalOpen(true);
+              }}
+              className="p-1 text-slate-400 hover:text-slate-300 hover:bg-slate-800/80 rounded transition-colors cursor-pointer"
+              title="Create new channel"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
         <div className="px-2 py-1 space-y-0.5">
@@ -868,6 +878,11 @@ export const ChannelChat: React.FC<ChannelChatProps> = ({
             </div>
 
             <form onSubmit={handleCreateChannel} className="space-y-4">
+              {channelCreateError && (
+                <div role="alert" className="rounded-lg border border-rose-500/30 bg-rose-950/30 px-3 py-2 text-xs text-rose-300">
+                  {channelCreateError}
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-semibold text-slate-200 mb-1">Channel Name</label>
                 <div className="relative">
