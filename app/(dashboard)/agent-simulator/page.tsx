@@ -349,7 +349,12 @@ export default function AgentSimulatorPage() {
                             rows={3}
                             value={content}
                             disabled={selectedBatch?.status !== 'review'}
-                            onChange={(e) => setMessageDrafts((current) => ({ ...current, [message.id]: e.target.value }))}
+                            onChange={(e) => setMessageDrafts((current) => {
+                              const updated = { ...current };
+                              if (e.target.value === message.content) delete updated[message.id];
+                              else updated[message.id] = e.target.value;
+                              return updated;
+                            })}
                             className="mt-2 w-full resize-y rounded-xl border border-slate-700 bg-slate-950/80 p-3 text-sm leading-relaxed text-slate-200 outline-none transition focus:border-violet-400/60 disabled:opacity-80"
                           />
                           {isDirty && selectedBatch?.status === 'review' && (
