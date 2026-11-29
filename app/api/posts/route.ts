@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getVerifiedAuthContext } from '@/lib/auth/server.ts';
 import { handleAuthErrors } from '@/lib/auth/guard.ts';
-import { checkRateLimit } from '@/lib/rate-limit.ts';
 import { createClient } from '@/lib/supabase/server.ts';
 import { Post, PostComment } from '@/src/types.ts';
 import { normalizeMediaUrls } from '@/src/lib/mediaUrls.ts';
@@ -189,28 +188,6 @@ export async function POST(request: NextRequest) {
   // Enforce server-derived RBAC: Interns are prohibited from publishing posts
   if (auth.role === 'intern') {
     return NextResponse.json({ error: 'Forbidden. Interns are not permitted to publish posts.' }, { status: 403 });
-  }
-
-  // Rate limiting check
-  const rl = await checkRateLimit('post_create', auth.userId);
-  if (!rl.isAllowed) {
-    if (rl.isServiceUnavailable) {
-      return NextResponse.json(
-        { error: 'Rate limiting service temporarily unavailable. Please retry shortly.' },
-        { status: 503, headers: { 'Retry-After': '30' } }
-      );
-    }
-    return NextResponse.json(
-      { error: 'Too many posts created. Please slow down.' },
-      {
-        status: 429,
-        headers: {
-          'Retry-After': String(rl.resetSeconds),
-          'X-RateLimit-Limit': String(rl.limit),
-          'X-RateLimit-Remaining': String(rl.remaining),
-        },
-      }
-    );
   }
 
   try {
