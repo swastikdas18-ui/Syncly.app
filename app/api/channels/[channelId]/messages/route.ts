@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getVerifiedAuthContext } from '@/lib/auth/server.ts';
-import { checkRateLimit } from '@/lib/rate-limit.ts';
 import { createClient } from '@/lib/supabase/server.ts';
 import { ChatMessage } from '@/src/types.ts';
 import { normalizeMediaUrls } from '@/src/lib/mediaUrls.ts';
@@ -108,28 +107,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
   const rawHeaderTenant = request.headers.get('x-tenant-id');
   if (rawHeaderTenant && rawHeaderTenant.toLowerCase() !== effectiveTenantId.toLowerCase()) {
     return NextResponse.json({ error: 'Forbidden. Cross-tenant message dispatch denied.' }, { status: 403 });
-  }
-
-  // Rate limiting check
-  const rl = await checkRateLimit('message_send', auth.userId);
-  if (!rl.isAllowed) {
-    if (rl.isServiceUnavailable) {
-      return NextResponse.json(
-        { error: 'Rate limiting service temporarily unavailable. Please retry shortly.' },
-        { status: 503, headers: { 'Retry-After': '30' } }
-      );
-    }
-    return NextResponse.json(
-      { error: 'Too many messages sent. Please slow down.' },
-      {
-        status: 429,
-        headers: {
-          'Retry-After': String(rl.resetSeconds),
-          'X-RateLimit-Limit': String(rl.limit),
-          'X-RateLimit-Remaining': String(rl.remaining),
-        },
-      }
-    );
   }
 
   try {

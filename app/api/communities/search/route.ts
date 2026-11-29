@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getVerifiedAuthContext } from '@/lib/auth/server.ts';
 import { createClient } from '@/lib/supabase/server.ts';
-import { checkRateLimit } from '@/lib/rate-limit.ts';
 import { getWorkspaceDirectoryStats } from '@/lib/communities/workspace-directory-stats.ts';
 
 export const dynamic = 'force-dynamic';
@@ -16,22 +15,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       { error: 'Unauthorized. Valid Supabase session required.' },
       { status: 401 }
-    );
-  }
-
-  // Rate limiting for community search
-  const rl = await checkRateLimit('search', auth.userId);
-  if (!rl.isAllowed) {
-    return NextResponse.json(
-      { error: 'Search rate limit exceeded. Please wait a moment.' },
-      {
-        status: 429,
-        headers: {
-          'Retry-After': String(rl.resetSeconds),
-          'X-RateLimit-Limit': String(rl.limit),
-          'X-RateLimit-Remaining': String(rl.remaining),
-        },
-      }
     );
   }
 

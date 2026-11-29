@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getVerifiedAuthContext } from '@/lib/auth/server.ts';
 import { createClient } from '@/lib/supabase/server.ts';
 import { createAdminClient } from '@/lib/supabase/admin.ts';
-import { checkRateLimit } from '@/lib/rate-limit.ts';
 import { createAndDispatchNotification } from '@/lib/notifications.ts';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,28 +38,6 @@ export async function POST(
     return NextResponse.json(
       { error: `Forbidden. Account status is '${auth.profile.status}'.` },
       { status: 403 }
-    );
-  }
-
-  // Rate limiting check
-  const rl = await checkRateLimit('join_request', auth.userId);
-  if (!rl.isAllowed) {
-    if (rl.isServiceUnavailable) {
-      return NextResponse.json(
-        { error: 'Rate limiting service temporarily unavailable. Please retry shortly.' },
-        { status: 503, headers: { 'Retry-After': '60' } }
-      );
-    }
-    return NextResponse.json(
-      { error: 'Too many join requests submitted. Please wait before trying again.' },
-      {
-        status: 429,
-        headers: {
-          'Retry-After': String(rl.resetSeconds),
-          'X-RateLimit-Limit': String(rl.limit),
-          'X-RateLimit-Remaining': String(rl.remaining),
-        },
-      }
     );
   }
 
