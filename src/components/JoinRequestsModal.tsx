@@ -149,7 +149,7 @@ export const JoinRequestsModal: React.FC<JoinRequestsModalProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={loadRequests}
+              onClick={() => void loadRequests(activeTenant?.id)}
               disabled={isLoading}
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/50 transition-colors"
               title="Refresh requests"
@@ -213,7 +213,7 @@ export const JoinRequestsModal: React.FC<JoinRequestsModalProps> = ({
               </div>
               <button
                 type="button"
-                onClick={loadRequests}
+                onClick={() => void loadRequests(activeTenant?.id)}
                 className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-700"
               >
                 <RefreshCw className="w-3.5 h-3.5" /> Try Again
