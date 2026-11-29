@@ -38,6 +38,9 @@ def run_tests():
     with open('app/api/communities/[id]/requests/[requestId]/review/route.ts', 'r', encoding='utf-8') as f:
         rev_src = f.read()
 
+    with open('app/api/communities/[id]/requests/route.ts', 'r', encoding='utf-8') as f:
+        requests_src = f.read()
+
     with open('src/components/JoinRequestsModal.tsx', 'r', encoding='utf-8') as f:
         modal_src = f.read()
 
@@ -58,6 +61,25 @@ def run_tests():
 
     with open('app/api/communities/search/route.ts', 'r', encoding='utf-8') as f:
         search_route_src = f.read()
+
+    check(
+        "API-REQ-01",
+        "STATIC_SOURCE_ASSERTION",
+        "Join-request listing reads requester email/name/message from columns that exist on community_join_requests",
+        "user_email" in requests_src and "user_name" in requests_src and "message" in requests_src and
+        ".select('id, full_name, avatar_url')" in requests_src,
+        "The GET requests endpoint no longer selects the nonexistent profiles.email column"
+    )
+
+    check(
+        "API-REQ-02",
+        "STATIC_SOURCE_ASSERTION",
+        "Join-request listing uses only real profiles columns for optional avatar enrichment",
+        ".select('id, email, full_name')" not in requests_src and
+        "profileMap[r.user_id]?.email" not in requests_src and
+        "userAvatar: profileMap[r.user_id]?.avatar_url" in requests_src,
+        "Avoids PostgreSQL 42703 on profiles.email while preserving requester display data"
+    )
 
     # --- PHASE 1: SQL Function Hardening & Atomic Transaction Guarantees ---
 
