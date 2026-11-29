@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getVerifiedAuthContext } from '@/lib/auth/server.ts';
 import { createClient } from '@/lib/supabase/server.ts';
-import { Tenant } from '@/src/types.ts';
+import { getWorkspaceDirectoryStats } from '@/lib/communities/workspace-directory-stats.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,6 +56,16 @@ export async function GET(request: NextRequest) {
     );
   });
 
+  let directoryStats: Map<string, { memberCount: number; hasActiveAdmin: boolean }>;
+  try {
+    directoryStats = await getWorkspaceDirectoryStats(matching.map((t: any) => t.id));
+  } catch {
+    return NextResponse.json(
+      { error: 'Workspace directory information is temporarily unavailable.' },
+      { status: 503 }
+    );
+  }
+
   const enriched = matching.map((t: any) => {
     const allowed = (t.allowed_domains || []).map((d: string) => d.toLowerCase());
     const matchesUserDomain = callerDomain ? allowed.includes(callerDomain) : false;
@@ -64,6 +74,7 @@ export async function GET(request: NextRequest) {
     const userRole = auth.memberships.find((m) => m.community_id === t.id)?.role || (auth.profile?.tenant_id === t.id ? auth.profile.role : undefined);
     const hasPendingRequest = pendingMap.has(t.id);
     const pendingRequestId = pendingMap.get(t.id);
+    const workspaceStats = directoryStats.get(t.id);
 
     return {
       id: t.id,
@@ -77,7 +88,8 @@ export async function GET(request: NextRequest) {
       allowedDomains: t.allowed_domains || [],
       isDiscoverable: Boolean(t.is_discoverable),
       createdAt: t.created_at,
-      memberCount: 1,
+      memberCount: workspaceStats?.memberCount ?? 0,
+      hasActiveAdmin: workspaceStats?.hasActiveAdmin ?? false,
       matchesUserDomain,
       isCurrentWorkspace,
       isMember,
