@@ -160,9 +160,6 @@ export interface ChatMessage {
   mediaUrls: string[];
   createdAt: string;
   status?: 'sending' | 'sent' | 'failed';
-  isSimulated?: boolean;
-  simulationBatchId?: string;
-  agentKey?: string;
 }
 
 export interface IsolationAuditResult {
