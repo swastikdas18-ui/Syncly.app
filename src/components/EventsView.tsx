@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { 
-  Calendar, Clock, MapPin, Users, CheckCircle, Plus, 
-  Sparkles, Search, Loader2
+  Calendar, Clock, MapPin, Users, Plus, 
+  Search, Loader2, X
 } from 'lucide-react';
 import { EventItem, Tenant } from '../types.ts';
 
@@ -16,7 +16,15 @@ export function EventsView({ currentTenant }: EventsViewProps) {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedFilter, setSelectedFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [isCalendarSynced, setIsCalendarSynced] = useState(false);
+  const [isComposerOpen, setIsComposerOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newDescription, setNewDescription] = useState('');
+  const [newDate, setNewDate] = useState('');
+  const [newTime, setNewTime] = useState('');
+  const [newLocation, setNewLocation] = useState('');
+  const [newCategory, setNewCategory] = useState<EventItem['category']>('all-hands');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     let isSubscribed = true;
@@ -50,32 +58,63 @@ export function EventsView({ currentTenant }: EventsViewProps) {
   const tenantEvents = events.filter((e) => {
     const tenantMatches = e.tenantId === currentTenant.id;
     const filterMatches = selectedFilter === 'all' || e.category === selectedFilter;
+    const organizer = ((e as any).organizerName || e.hostName || '').toLowerCase();
+    const query = searchQuery.toLowerCase();
     const queryMatches = !searchQuery.trim() || 
-      e.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-      e.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      e.hostName.toLowerCase().includes(searchQuery.toLowerCase());
+      (e.title || '').toLowerCase().includes(query) || 
+      (e.description || '').toLowerCase().includes(query) ||
+      organizer.includes(query);
     return tenantMatches && filterMatches && queryMatches;
   });
 
-  const handleToggleRsvp = (eventId: string) => {
-    setEvents((prev) =>
-      prev.map((ev) => {
-        if (ev.id === eventId) {
-          const nextRsvped = !ev.hasRsvped;
-          return {
-            ...ev,
-            hasRsvped: nextRsvped,
-            rsvpCount: nextRsvped ? ev.rsvpCount + 1 : Math.max(0, ev.rsvpCount - 1),
-          };
-        }
-        return ev;
-      })
-    );
-  };
+  const handleCreateEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim() || !newDate.trim() || isSubmitting) {
+      setSubmitError('Event title and date are required.');
+      return;
+    }
 
-  const handleSyncCalendar = () => {
-    setIsCalendarSynced(true);
-    setTimeout(() => setIsCalendarSynced(false), 3000);
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      const res = await fetch('/api/events', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-tenant-id': currentTenant.id,
+        },
+        body: JSON.stringify({
+          title: newTitle.trim(),
+          description: newDescription.trim(),
+          date: newDate.trim(),
+          time: newTime.trim(),
+          location: newLocation.trim() || 'Virtual Stage',
+          category: newCategory,
+        }),
+      });
+      const payload = await res.json();
+      if (!res.ok || !payload.data) {
+        throw new Error(payload.error || 'Failed to schedule event.');
+      }
+
+      const created: EventItem = {
+        ...payload.data,
+        hostName: payload.data.organizerName || 'Team Member',
+      };
+      setEvents((prev) => [created, ...prev]);
+      setNewTitle('');
+      setNewDescription('');
+      setNewDate('');
+      setNewTime('');
+      setNewLocation('');
+      setNewCategory('all-hands');
+      setIsComposerOpen(false);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Unable to create event.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const getCategoryBadge = (cat: EventItem['category']) => {
@@ -96,38 +135,103 @@ export function EventsView({ currentTenant }: EventsViewProps) {
       {/* Information Banner */}
       <div className="rounded-xl border border-indigo-500/30 bg-indigo-950/30 p-3.5 text-xs text-indigo-300 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-indigo-400 shrink-0" />
-          <span><strong>Workspace Schedule:</strong> Browse scheduled company all-hands, technical workshops, and team learning sessions for your organization.</span>
+          <Calendar className="w-4 h-4 text-indigo-400 shrink-0" />
+          <span><strong>Workspace Schedule:</strong> Browse and publish company all-hands, technical workshops, and team sessions for your organization.</span>
         </div>
       </div>
 
       {/* Top Banner */}
-      <div className="p-4 sm:p-6 rounded-2xl bg-gradient-to-r from-zinc-900 via-zinc-900 to-blue-950/40 border border-slate-800 shadow-xl">
+      <div className="p-4 sm:p-6 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
               <Calendar className="w-5 h-5 text-indigo-400" />
-              <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">Workshops, Talks &amp; RSVPs</h2>
+              <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">Workspace Schedule</h2>
             </div>
             <p className="text-xs text-slate-400">
-              Company-wide learning sessions, sprint demos, and social hours isolated for <span className="text-slate-200 font-medium">{currentTenant.name}</span>.
+              Company-wide learning sessions, sprint demos, and team events for <span className="text-slate-200 font-medium">{currentTenant.name}</span>.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button 
+            <button
               type="button"
-              onClick={handleSyncCalendar}
-              className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-all flex items-center gap-2 cursor-pointer ${
-                isCalendarSynced 
-                  ? 'bg-emerald-900/60 border border-emerald-500/50 text-emerald-300' 
-                  : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
-              }`}
+              onClick={() => {
+                setIsComposerOpen((v) => !v);
+                setSubmitError(null);
+              }}
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white"
             >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>{isCalendarSynced ? 'Synced to Calendar' : 'Sync to Calendar'}</span>
+              {isComposerOpen ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+              <span>{isComposerOpen ? 'Close' : 'Schedule Event'}</span>
             </button>
           </div>
         </div>
+
+        {isComposerOpen && (
+          <form onSubmit={handleCreateEvent} className="mt-5 pt-4 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {submitError && (
+              <div role="alert" className="sm:col-span-2 rounded-lg border border-rose-500/30 bg-rose-950/30 px-3 py-2 text-xs text-rose-300">
+                {submitError}
+              </div>
+            )}
+            <input
+              type="text"
+              required
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              placeholder="Event title (e.g. Q4 Engineering All-Hands)"
+              className="sm:col-span-2 px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+            />
+            <input
+              type="text"
+              required
+              value={newDate}
+              onChange={(e) => setNewDate(e.target.value)}
+              placeholder="Date (e.g. Dec 12, 2026)"
+              className="px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+            />
+            <input
+              type="text"
+              value={newTime}
+              onChange={(e) => setNewTime(e.target.value)}
+              placeholder="Time (e.g. 10:00 AM UTC)"
+              className="px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+            />
+            <input
+              type="text"
+              value={newLocation}
+              onChange={(e) => setNewLocation(e.target.value)}
+              placeholder="Location (e.g. Virtual Stage or Room 4B)"
+              className="px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+            />
+            <select
+              value={newCategory}
+              onChange={(e) => setNewCategory(e.target.value as EventItem['category'])}
+              className="px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-xl text-slate-100 focus:outline-none focus:border-indigo-500"
+            >
+              <option value="all-hands">All-Hands</option>
+              <option value="techtalk">Tech Talk</option>
+              <option value="workshop">Workshop</option>
+              <option value="social">Social</option>
+            </select>
+            <textarea
+              rows={2}
+              value={newDescription}
+              onChange={(e) => setNewDescription(e.target.value)}
+              placeholder="Agenda or details (optional)"
+              className="sm:col-span-2 px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+            />
+            <div className="sm:col-span-2 flex justify-end">
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {isSubmitting ? 'Publishing...' : 'Publish Event'}
+              </button>
+            </div>
+          </form>
+        )}
 
         {/* Search & Filter pills */}
         <div className="mt-5 pt-4 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -215,32 +319,13 @@ export function EventsView({ currentTenant }: EventsViewProps) {
                   </div>
                 </div>
 
-                {/* RSVP Action */}
-                <div className="flex md:flex-col items-center md:items-end justify-between gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-800/80">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleRsvp(event.id)}
-                    className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 shadow-sm ${
-                      event.hasRsvped
-                        ? 'bg-emerald-600/20 text-emerald-400 border border-emerald-500/40 hover:bg-emerald-600/30'
-                        : 'bg-indigo-600 text-white hover:bg-blue-500 shadow-blue-500/20'
-                    }`}
-                  >
-                    {event.hasRsvped ? (
-                      <>
-                        <CheckCircle className="w-4 h-4 text-emerald-400" />
-                        RSVP Confirmed
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="w-4 h-4" />
-                        RSVP to Attend
-                      </>
-                    )}
-                  </button>
-
+                {/* Event Status */}
+                <div className="flex md:flex-col items-center md:items-end justify-between gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-800/80">
+                  <span className="px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/80 text-xs font-medium text-slate-200">
+                    Scheduled
+                  </span>
                   <span className="text-[11px] text-slate-500">
-                    {event.hasRsvped ? 'Added to your calendar' : 'Free company event'}
+                    Workspace event
                   </span>
                 </div>
               </div>

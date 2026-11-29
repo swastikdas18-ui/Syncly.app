@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
       tenantId: auth.activeTenantId,
       fullName: fullName.trim(),
       headline: headline?.trim() || (assignedRole === 'intern' ? 'Software Engineering Intern' : 'Product Team Member'),
-      avatarUrl: avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(fullName.trim())}`,
+      avatarUrl: avatarUrl || auth.profile?.avatar_url || null,
       role: assignedRole,
       status: 'active',
       initials,

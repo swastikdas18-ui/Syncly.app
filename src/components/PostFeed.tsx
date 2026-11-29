@@ -473,11 +473,11 @@ export const PostFeed: React.FC<PostFeedProps> = ({
               />
               <div className="flex flex-col items-center justify-center gap-1.5">
                 <Upload className="w-5 h-5 text-slate-400" />
-                <div className="text-xs font-medium text-slate-700">
-                  Drag &amp; drop photos or <span className="text-blue-600 underline">browse</span>
+                <div className="text-xs font-medium text-slate-300">
+                  Drag &amp; drop photos or <span className="text-indigo-400 underline">browse</span>
                 </div>
                 <div className="text-[11px] text-slate-400">
-                  Target Supabase Storage Bucket: <code className="font-mono text-slate-500">community-media/{activeTenant?.id.slice(0, 8)}...</code>
+                  PNG, JPG, GIF, or WebP up to 10 MB
                 </div>
               </div>
             </div>
@@ -606,10 +606,6 @@ export const PostFeed: React.FC<PostFeedProps> = ({
                         <span className="font-mono">{formatTimeAgo(post.createdAt)}</span>
                         <span>·</span>
                         <span className="capitalize font-medium text-slate-300">{post.category}</span>
-                        <span>·</span>
-                        <span className="font-mono text-[11px] text-slate-500">
-                          tenant:{post.tenantId.slice(0, 8)}...
-                        </span>
                       </div>
                     </div>
                   </div>
