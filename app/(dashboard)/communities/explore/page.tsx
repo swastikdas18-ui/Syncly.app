@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useWorkspace } from '@/lib/context/WorkspaceContext.tsx';
 import { useTenant } from '@/lib/context/AuthContext.tsx';
+import { api } from '@/src/lib/api.ts';
 
 interface Community {
   id: string;
@@ -12,6 +13,8 @@ interface Community {
   description?: string;
   industry?: string;
   members_count: number;
+  hasPendingRequest?: boolean;
+  pendingRequestId?: string;
 }
 
 export default function ExploreCommunitiesPage() {
@@ -36,6 +39,38 @@ export default function ExploreCommunitiesPage() {
     tone: 'success' | 'pending' | 'error';
     message: string;
   } | null>(null);
+  const [discoveredCommunities, setDiscoveredCommunities] = useState<Community[] | null>(null);
+
+  // Use the discovery endpoint as the canonical card source. It returns the same
+  // workspace IDs plus the caller's pending-request state, so a reload does not
+  // turn an already-submitted request back into an enabled Join button.
+  useEffect(() => {
+    let cancelled = false;
+    const loadDiscoverableWorkspaces = async () => {
+      try {
+        const result = await api.searchCommunities();
+        if (cancelled) return;
+        if (Array.isArray(result.data) && result.data.length > 0) {
+          setDiscoveredCommunities(result.data.map((t: any) => ({
+            id: t.id,
+            name: t.name,
+            slug: t.slug,
+            description: t.tagline || t.description || 'Corporate Workspace',
+            industry: t.industry || 'General',
+            members_count: Number(t.memberCount ?? t.members_count) || 1,
+            hasPendingRequest: Boolean(t.hasPendingRequest),
+            pendingRequestId: t.pendingRequestId || undefined,
+          })));
+        }
+      } catch (error) {
+        console.warn('[Explore] Could not load enriched workspace discovery state:', error);
+      }
+    };
+    void loadDiscoverableWorkspaces();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Map real database workspaces
   const initialCommunities: Community[] = useMemo(() => {
@@ -51,6 +86,7 @@ export default function ExploreCommunitiesPage() {
 
   const activeWorkspaceId = activeTenant?.id || activeCommunity?.id || '';
   const joinedIds = useMemo(() => new Set(joinedCommunities.map(c => c.id)), [joinedCommunities]);
+  const communitiesToDisplay = discoveredCommunities ?? initialCommunities;
 
   const handleSelectWorkspace = async (community: Community) => {
     setSwitchError(null);
@@ -69,6 +105,8 @@ export default function ExploreCommunitiesPage() {
     try {
       const result = await joinCommunity(community.id, {
         message: 'Requesting access to this corporate workspace.',
+        expectedSlug: community.slug,
+        expectedName: community.name,
       });
       const message = result.message || (result as any).error || 'Workspace access request processed.';
 
@@ -82,6 +120,13 @@ export default function ExploreCommunitiesPage() {
           message: 'You already have access or have joined successfully. Your membership has been refreshed.',
         });
       } else if (result.status === 'pending' || result.status === 'already_requested') {
+        setDiscoveredCommunities((current) => {
+          const base = current ?? initialCommunities;
+          return base.map((item) => item.id === community.id
+            ? { ...item, hasPendingRequest: true, pendingRequestId: result.request?.id || item.pendingRequestId }
+            : item
+          );
+        });
         setJoinFeedback({
           communityId: community.id,
           tone: 'pending',
@@ -106,16 +151,16 @@ export default function ExploreCommunitiesPage() {
   };
 
   const filteredCommunities = useMemo(() => {
-    if (!searchQuery.trim()) return initialCommunities;
+    if (!searchQuery.trim()) return communitiesToDisplay;
     const term = searchQuery.toLowerCase().trim();
-    return initialCommunities.filter(
+    return communitiesToDisplay.filter(
       (c) =>
         c.name.toLowerCase().includes(term) ||
         c.slug.toLowerCase().includes(term) ||
         (c.description && c.description.toLowerCase().includes(term)) ||
         (c.industry && c.industry.toLowerCase().includes(term))
     );
-  }, [initialCommunities, searchQuery]);
+  }, [communitiesToDisplay, searchQuery]);
 
   return (
     <div className="space-y-6">
@@ -176,6 +221,10 @@ export default function ExploreCommunitiesPage() {
           {filteredCommunities.map((community) => {
             const isCurrent = community.id === activeWorkspaceId;
             const isEnrolled = joinedIds.has(community.id);
+            const isPending = Boolean(
+              community.hasPendingRequest ||
+              (joinFeedback?.communityId === community.id && joinFeedback.tone === 'pending')
+            );
 
             return (
               <div
@@ -211,6 +260,13 @@ export default function ExploreCommunitiesPage() {
                     >
                       Switch to Workspace
                     </button>
+                  ) : isPending ? (
+                    <span
+                      aria-label="Join request pending administrator review"
+                      className="text-xs px-3 py-1.5 rounded-lg bg-amber-500/10 text-amber-300 border border-amber-500/20 font-medium"
+                    >
+                      Request Pending
+                    </span>
                   ) : membershipStatus === 'loading' || membershipStatus === 'idle' ? (
                     <span className="text-xs px-3 py-1.5 rounded-lg bg-zinc-800 text-zinc-400 font-medium">
                       Checking Access…
