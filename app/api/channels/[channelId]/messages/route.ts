@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getVerifiedAuthContext } from '@/lib/auth/server.ts';
 import { checkRateLimit } from '@/lib/rate-limit.ts';
 import { createClient } from '@/lib/supabase/server.ts';
+import { createAdminClient } from '@/lib/supabase/admin.ts';
 import { ChatMessage } from '@/src/types.ts';
 import { normalizeMediaUrls } from '@/src/lib/mediaUrls.ts';
 import { createAndDispatchNotification } from '@/lib/notifications.ts';
@@ -80,14 +81,70 @@ export async function GET(request: NextRequest, context: RouteContext) {
     };
   });
 
+  // Published simulation rows are intentionally stored outside public.messages and
+  // merged only for this verified tenant/channel. Draft batches never appear here.
+  let simulatedMessages: ChatMessage[] = [];
+  try {
+    const adminClient = createAdminClient();
+    const { data: publishedBatches, error: batchError } = await (adminClient.from('agent_simulation_batches') as any)
+      .select('id')
+      .eq('tenant_id', tenantId)
+      .eq('status', 'published');
+
+    if (batchError) throw batchError;
+    const publishedBatchIds = (publishedBatches || []).map((batch: any) => batch.id);
+
+    if (publishedBatchIds.length > 0) {
+      const { data: simulationRows, error: simulationError } = await (adminClient.from('agent_simulation_messages') as any)
+        .select('id, batch_id, tenant_id, channel_id, sequence, agent_key, agent_name, agent_role, content, created_at')
+        .eq('tenant_id', tenantId)
+        .eq('channel_id', channelId)
+        .in('batch_id', publishedBatchIds)
+        .order('sequence', { ascending: true });
+
+      if (simulationError) throw simulationError;
+      simulatedMessages = (simulationRows || []).map((message: any) => {
+        const userInitials = message.agent_name
+          .split(/\s+/)
+          .map((part: string) => part[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase() || 'AI';
+        return {
+          id: `simulation-${message.id}`,
+          tenantId: message.tenant_id,
+          channelId: message.channel_id,
+          userId: `simulation-agent-${message.agent_key}`,
+          userName: message.agent_name,
+          userRole: message.agent_role,
+          userInitials,
+          content: message.content,
+          mediaUrls: [],
+          createdAt: message.created_at,
+          status: 'sent',
+          isSimulated: true,
+          simulationBatchId: message.batch_id,
+          agentKey: message.agent_key,
+        } as ChatMessage;
+      });
+    }
+  } catch (simulationError) {
+    console.error('[Messages] Failed to load published simulation messages:', simulationError);
+    return NextResponse.json({ error: 'Failed to load channel simulation messages.' }, { status: 500 });
+  }
+
+  const combinedMessages = [...formattedMessages, ...simulatedMessages]
+    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+    .slice(-Math.min(limit, 100));
+
   return NextResponse.json({
     success: true,
     tenantId,
     channelId,
     limit,
-    count: formattedMessages.length,
-    data: formattedMessages,
-    messages: formattedMessages,
+    count: combinedMessages.length,
+    data: combinedMessages,
+    messages: combinedMessages,
   });
 }
 

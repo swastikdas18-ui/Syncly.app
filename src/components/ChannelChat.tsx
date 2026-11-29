@@ -693,6 +693,13 @@ export const ChannelChat: React.FC<ChannelChatProps> = ({
                           )}
                         </div>
                       )}
+                      {msg.isSimulated && (
+                        <div className="mb-1.5">
+                          <span className="inline-flex items-center rounded-full border border-violet-400/30 bg-violet-500/10 px-2 py-0.5 text-[9px] font-bold tracking-wide text-violet-300">
+                            SIMULATION · AI AGENT
+                          </span>
+                        </div>
+                      )}
                       <div className="text-xs text-slate-100 leading-relaxed break-words">
                         {renderMessageContent(msg.content)}
                       </div>
