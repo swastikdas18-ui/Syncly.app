@@ -92,7 +92,7 @@ The public contact route writes submissions to `public.contact_inquiries` using 
 - Establish a support owner, retention period, and escalation procedure before advertising a response-time commitment.
 - Positive submission tests belong in staging. Do not create synthetic contact submissions in the production dataset.
 
-Migration source: `supabase/migrations/20261129091500_contact_inquiries.sql`. It has already been applied to the current Supabase project; verify the migration ledger before attempting any manual reapplication.
+Migration source: `supabase/migrations/20261129093116_contact_inquiries.sql`. It has already been applied to the current Supabase project; verify the migration ledger before attempting any manual reapplication.
 
 ---
 
