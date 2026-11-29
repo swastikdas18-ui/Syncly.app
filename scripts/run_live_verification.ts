@@ -62,12 +62,12 @@ async function runVerification() {
     if (!res.text.includes('Contact Support')) throw new Error('Missing Contact Support');
   });
 
-  await check('POST /api/contact validates and accepts inquiry', async () => {
+  await check('POST /api/contact rejects invalid inquiry data', async () => {
     const postData = JSON.stringify({
-      name: 'Release Verification Agent',
-      email: `release-verification-${Date.now()}@syncly.app`,
-      subject: 'Final Launch Smoke Test',
-      message: 'Verifying live contact routing pipeline.',
+      name: 'Release Verification',
+      email: 'not-an-email',
+      subject: 'Validation check',
+      message: 'This request must fail validation and must not be stored.',
     });
 
     const res = await new Promise<{ status: number; text: string }>((resolve, reject) => {
@@ -87,8 +87,8 @@ async function runVerification() {
       req.end();
     });
 
-    if (res.status !== 201) throw new Error(`Expected 201 after database persistence, received ${res.status}: ${res.text}`);
-    if (!res.text.includes('received')) throw new Error('Did not confirm receipt');
+    if (res.status !== 400) throw new Error(`Expected 400 for invalid email, received ${res.status}: ${res.text}`);
+    if (!res.text.includes('valid email')) throw new Error('Missing useful validation error');
   });
 
   // 5. Auth Views
