@@ -1,7 +1,7 @@
 # SYNCLY PRODUCTION DEPLOYMENT RUNBOOK
 **Target Environment:** Vercel Production  
 **Production URL:** https://syncly-app.vercel.app  
-**Document Version:** 1.1.0  
+**Document Version:** 1.2.0  
 **Date:** November 29, 2026  
 
 ---
@@ -10,9 +10,9 @@
 
 The production Supabase cloud project `cgxvhdziefkseqhguedm` is **ACTIVE_HEALTHY**:
 - DNS: `cgxvhdziefkseqhguedm.supabase.co` resolves to `172.64.149.246` / `104.18.38.10`.
-- Database: PostgreSQL queries active with verified tenant records (`DEV-Space`, `Test Workspace`).
+- Database: PostgreSQL queries active. Do not include customer or workspace names in operational logs or public documentation.
 - Storage: Bucket `community-media` active with 10MB file limit.
-- Auth: Supabase Auth service responding with registered accounts.
+- Auth: Supabase Auth service responding. Verify real user sign-in separately before release.
 
 ---
 
@@ -68,7 +68,7 @@ Upon deployment completion to `https://syncly-app.vercel.app`:
    - Visit `/`: Confirm brand header, hero text, feature highlights, and legal footer render.
    - Visit `/privacy`: Confirm privacy disclosures load.
    - Visit `/terms`: Confirm terms of service load.
-   - Visit `/contact`: Submit test inquiry and confirm feedback state (`POST /api/contact`).
+   - Visit `/contact`: Verify required-field and invalid-email validation. For a positive submission test, use staging and confirm a row is written to `public.contact_inquiries`; remove the controlled test row using an authorized database operation afterward. Do not create synthetic inquiry records in production.
 2. **Authentication Journey:**
    - Visit `/login`: Verify corporate login form renders cleanly without console errors.
    - Visit `/register`: Verify account creation form with domain validation.
@@ -81,7 +81,22 @@ Upon deployment completion to `https://syncly-app.vercel.app`:
 
 ---
 
-## 5. Rollback Procedure
+## 5. Contact Inquiry Operations
+
+The public contact route writes submissions to `public.contact_inquiries` using the server-side Supabase service client.
+
+- The table has RLS enabled.
+- Anonymous and ordinary authenticated client roles have no read or write privileges.
+- Do not expose the service-role key to a browser or client bundle.
+- There is no verified email delivery integration or staff-facing inquiry dashboard in this release. An authorized operator must review inquiries through the Supabase dashboard or another trusted server-side workflow.
+- Establish a support owner, retention period, and escalation procedure before advertising a response-time commitment.
+- Positive submission tests belong in staging. Do not create synthetic contact submissions in the production dataset.
+
+Migration source: `supabase/migrations/20261129091500_contact_inquiries.sql`. It has already been applied to the current Supabase project; verify the migration ledger before attempting any manual reapplication.
+
+---
+
+## 6. Rollback Procedure
 
 If a critical production regression is detected after deployment:
 
