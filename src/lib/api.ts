@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase.ts';
 class SynclyApiClient {
   private currentTenantId: string | null = null;
   private realtimeChannel: any = null;
+  private realtimeChannelTopic: string | null = null;
   private listeners: Map<string, Set<(data: unknown) => void>> = new Map();
 
   public setTenantId(tenantId: string | null) {
@@ -37,14 +38,21 @@ class SynclyApiClient {
 
   private reconnectRealtime() {
     if (typeof window === 'undefined') return;
+
+    const nextTopic = this.currentTenantId ? `tenant:${this.currentTenantId}:events` : null;
+    if (nextTopic && this.realtimeChannel && this.realtimeChannelTopic === nextTopic) {
+      return;
+    }
+
     if (this.realtimeChannel) {
       supabase.removeChannel(this.realtimeChannel);
       this.realtimeChannel = null;
+      this.realtimeChannelTopic = null;
     }
 
-    if (!this.currentTenantId) return;
+    if (!nextTopic) return;
 
-    const topic = `tenant:${this.currentTenantId}:events`;
+    const topic = nextTopic;
     const channel = supabase.channel(topic, {
       config: {
         broadcast: { self: false },
@@ -75,6 +83,7 @@ class SynclyApiClient {
     });
 
     this.realtimeChannel = channel;
+    this.realtimeChannelTopic = topic;
   }
 
   private getHeaders(): HeadersInit {
@@ -193,14 +202,14 @@ class SynclyApiClient {
     }
   }
 
-  public async exploreCommunities(query?: string, userEmail?: string, filter?: string): Promise<{
+  public async exploreCommunities(query?: string, userEmail?: string, filter?: string, signal?: AbortSignal): Promise<{
     data: (Tenant & { matchesUserDomain: boolean; isCurrentWorkspace: boolean; isMember?: boolean; userRole?: string; hasPendingRequest: boolean; pendingRequestId?: string })[];
     callerDomain: string;
   }> {
-    return this.searchCommunities(query, filter, userEmail);
+    return this.searchCommunities(query, filter, userEmail, signal);
   }
 
-  public async searchCommunities(query?: string, filter?: string, userEmail?: string): Promise<{
+  public async searchCommunities(query?: string, filter?: string, userEmail?: string, signal?: AbortSignal): Promise<{
     data: (Tenant & { matchesUserDomain: boolean; isCurrentWorkspace: boolean; isMember?: boolean; userRole?: string; hasPendingRequest: boolean; pendingRequestId?: string })[];
     callerDomain: string;
   }> {
@@ -212,11 +221,12 @@ class SynclyApiClient {
         ...this.getHeaders(),
         ...(userEmail ? { 'x-user-email': userEmail } : {}),
       };
-      const res = await fetch(url.toString(), { headers });
+      const res = await fetch(url.toString(), { headers, signal });
       if (!res.ok) throw new Error('Failed to search communities');
       const json = await res.json();
       return { data: json.data || [], callerDomain: json.callerDomain || '' };
-    } catch (e) {
+    } catch (e: any) {
+      if (e?.name === 'AbortError') throw e;
       console.warn('API searchCommunities error:', e);
       return { data: [], callerDomain: '' };
     }
@@ -328,13 +338,13 @@ class SynclyApiClient {
   }
 
   // --- POSTS ---
-  public async getPosts(category?: string): Promise<Post[]> {
+  public async getPosts(category?: string, signal?: AbortSignal): Promise<Post[]> {
     try {
       const url = new URL('/api/posts', window.location.origin);
       if (category && category !== 'all') {
         url.searchParams.set('category', category);
       }
-      const res = await fetch(url.toString(), { headers: this.getHeaders() });
+      const res = await fetch(url.toString(), { headers: this.getHeaders(), signal });
       if (!res.ok) throw new Error('Failed to fetch posts');
       const json = await res.json();
       const rows = Array.isArray(json?.data) ? json.data : [];
@@ -342,7 +352,8 @@ class SynclyApiClient {
         ...post,
         mediaUrls: normalizeMediaUrls(post?.mediaUrls),
       }));
-    } catch (e) {
+    } catch (e: any) {
+      if (e?.name === 'AbortError') return [];
       console.warn('API getPosts error:', e);
       return [];
     }
@@ -583,9 +594,9 @@ class SynclyApiClient {
   }
 
   // --- MESSAGES ---
-  public async getMessages(channelId: string): Promise<ChatMessage[]> {
+  public async getMessages(channelId: string, signal?: AbortSignal): Promise<ChatMessage[]> {
     try {
-      const res = await fetch(`/api/channels/${channelId}/messages`, { headers: this.getHeaders() });
+      const res = await fetch(`/api/channels/${channelId}/messages`, { headers: this.getHeaders(), signal });
       if (!res.ok) throw new Error('Failed to fetch messages');
       const json = await res.json();
       const rows = Array.isArray(json?.data) ? json.data : [];
@@ -593,7 +604,8 @@ class SynclyApiClient {
         ...message,
         mediaUrls: normalizeMediaUrls(message?.mediaUrls),
       }));
-    } catch (e) {
+    } catch (e: any) {
+      if (e?.name === 'AbortError') return [];
       console.warn('API getMessages error:', e);
       return [];
     }

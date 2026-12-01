@@ -70,19 +70,30 @@ export const SearchCommunitiesView: React.FC<SearchCommunitiesViewProps> = ({
   const userName = currentSession?.user?.fullName || '';
   const detectedDomain = userEmail.includes('@') ? userEmail.split('@')[1] : '';
 
-  const loadData = async () => {
+  const loadData = async (signal?: AbortSignal) => {
     setIsLoading(true);
-    const res = await api.searchCommunities(searchQuery, activeFilter, userEmail);
-    setCommunities(res.data || []);
-    setCallerDomain(res.callerDomain || detectedDomain);
-    setIsLoading(false);
+    try {
+      const res = await api.searchCommunities(searchQuery, activeFilter, userEmail, signal);
+      setCommunities(res.data || []);
+      setCallerDomain(res.callerDomain || detectedDomain);
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
+    } finally {
+      if (!signal?.aborted) {
+        setIsLoading(false);
+      }
+    }
   };
 
   useEffect(() => {
+    const controller = new AbortController();
     const timer = setTimeout(() => {
-      loadData();
-    }, 200);
-    return () => clearTimeout(timer);
+      void loadData(controller.signal);
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [searchQuery, activeFilter, userEmail]);
 
   // Enter Workspace Action

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase.ts';
+import { installDevNetworkMonitor } from '@/lib/diagnostics/networkMonitor.ts';
 import type { ProfileRow, TenantRow } from '@/types/database.ts';
 import { UserSession } from '@/src/types.ts';
 
@@ -32,6 +33,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [membershipStatus, setMembershipStatus] = useState<MembershipFetchStatus>('idle');
   const [membershipError, setMembershipError] = useState<string | null>(null);
 
+  const activeTenantIdRef = useRef<string | null>(null);
+  const loadedUserIdRef = useRef<string | null>(null);
+  const inFlightFetchRef = useRef<{ key: string; promise: Promise<void> } | null>(null);
+
+  useEffect(() => {
+    activeTenantIdRef.current = activeTenant?.id || null;
+  }, [activeTenant?.id]);
+
+  useEffect(() => {
+    installDevNetworkMonitor();
+  }, []);
+
   /**
    * Helper to clear stale workspace preferences from browser cookies and localStorage.
    */
@@ -60,96 +73,114 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    * 6. NEVER fall back to profile.tenant_id, user_metadata, or browser cookies without verified membership.
    */
   const fetchProfileAndTenant = useCallback(async (userId: string, preferredTenantId?: string) => {
-    setMembershipStatus('loading');
-    setMembershipError(null);
+    const fetchKey = `${userId}:${preferredTenantId || ''}`;
+    if (inFlightFetchRef.current && inFlightFetchRef.current.key === fetchKey) {
+      return inFlightFetchRef.current.promise;
+    }
 
-    try {
-      // 1. Fetch live profile from public.profiles
-      const { data: profileData, error: profileErr } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .maybeSingle();
-
-      if (profileErr) {
-        console.warn('[AuthContext] Failed to load profile:', profileErr);
-      }
-
-      const typedProfile = profileData ? (profileData as unknown as ProfileRow) : null;
-      setProfile(typedProfile);
-
-      // 2. Fetch user's verified active memberships from public.memberships
-      const { data: membershipsData, error: memErr } = await supabase
-        .from('memberships')
-        .select('community_id, role')
-        .eq('user_id', userId);
-
-      // Handle database query error explicitly:
-      // Keep profile and session intact, set membershipStatus to 'error', do NOT wipe activeTenant or call clearStaleWorkspaceStorage
-      if (memErr) {
-        console.error('[AuthContext] Membership query failed:', memErr);
-        setMembershipStatus('error');
-        setMembershipError(memErr.message || 'Failed to query memberships.');
-        return;
-      }
-
-      const memberships = (membershipsData as Array<{ community_id: string; role: string }>) || [];
-
-      // 3. User has ZERO memberships (legitimate empty state)
-      if (memberships.length === 0) {
-        setMembershipStatus('empty');
-        setMembershipError(null);
-        setActiveTenantState(null);
-        clearStaleWorkspaceStorage();
-        return;
-      }
-
-      // 4. Resolve active tenant strictly from verified memberships
-      setMembershipStatus('success');
+    const run = (async () => {
+      setMembershipStatus('loading');
       setMembershipError(null);
-      let selectedCommunityId: string | null = null;
 
-      if (preferredTenantId) {
-        const matchingMem = memberships.find(
-          (m) => m.community_id.toLowerCase() === preferredTenantId.toLowerCase()
-        );
-        if (matchingMem) {
-          selectedCommunityId = matchingMem.community_id;
+      try {
+        // 1. Fetch live profile from public.profiles
+        const { data: profileData, error: profileErr } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', userId)
+          .maybeSingle();
+
+        if (profileErr) {
+          console.warn('[AuthContext] Failed to load profile:', profileErr);
+        }
+
+        const typedProfile = profileData ? (profileData as unknown as ProfileRow) : null;
+        setProfile(typedProfile);
+        loadedUserIdRef.current = userId;
+
+        // 2. Fetch user's verified active memberships from public.memberships
+        const { data: membershipsData, error: memErr } = await supabase
+          .from('memberships')
+          .select('community_id, role')
+          .eq('user_id', userId);
+
+        // Handle database query error explicitly:
+        // Keep profile and session intact, set membershipStatus to 'error', do NOT wipe activeTenant or call clearStaleWorkspaceStorage
+        if (memErr) {
+          console.error('[AuthContext] Membership query failed:', memErr);
+          setMembershipStatus('error');
+          setMembershipError(memErr.message || 'Failed to query memberships.');
+          return;
+        }
+
+        const memberships = (membershipsData as Array<{ community_id: string; role: string }>) || [];
+
+        // 3. User has ZERO memberships (legitimate empty state)
+        if (memberships.length === 0) {
+          setMembershipStatus('empty');
+          setMembershipError(null);
+          setActiveTenantState(null);
+          activeTenantIdRef.current = null;
+          clearStaleWorkspaceStorage();
+          return;
+        }
+
+        // 4. Resolve active tenant strictly from verified memberships
+        setMembershipStatus('success');
+        setMembershipError(null);
+        let selectedCommunityId: string | null = null;
+
+        if (preferredTenantId) {
+          const matchingMem = memberships.find(
+            (m) => m.community_id.toLowerCase() === preferredTenantId.toLowerCase()
+          );
+          if (matchingMem) {
+            selectedCommunityId = matchingMem.community_id;
+          }
+        }
+
+        // If preference was invalid, revoked, or not provided, default to first verified membership
+        if (!selectedCommunityId) {
+          selectedCommunityId = memberships[0].community_id;
+        }
+
+        // 5. Fetch verified tenant record
+        const { data: tenantData } = await (supabase.from('tenants') as any)
+          .select('*')
+          .eq('id', selectedCommunityId)
+          .maybeSingle();
+
+        if (tenantData) {
+          const typedTenant = tenantData as TenantRow;
+          setActiveTenantState(typedTenant);
+          activeTenantIdRef.current = typedTenant.id;
+          // Persist valid verified preference
+          try {
+            if (typeof document !== 'undefined') {
+              document.cookie = `active_tenant_id=${typedTenant.id}; path=/; max-age=86400; SameSite=Lax`;
+              document.cookie = `active_community_id=${typedTenant.id}; path=/; max-age=86400; SameSite=Lax`;
+              document.cookie = `x-tenant-id=${typedTenant.id}; path=/; max-age=86400; SameSite=Lax`;
+            }
+          } catch { }
+        } else {
+          setActiveTenantState(null);
+          activeTenantIdRef.current = null;
+          clearStaleWorkspaceStorage();
+        }
+      } catch (err: any) {
+        console.error('[AuthContext] Error in fetchProfileAndTenant:', err);
+        setMembershipStatus('error');
+        setMembershipError(err?.message || 'Unexpected membership error.');
+        // Keep session intact; do not wipe or clear storage on transient failure
+      } finally {
+        if (inFlightFetchRef.current?.key === fetchKey) {
+          inFlightFetchRef.current = null;
         }
       }
+    })();
 
-      // If preference was invalid, revoked, or not provided, default to first verified membership
-      if (!selectedCommunityId) {
-        selectedCommunityId = memberships[0].community_id;
-      }
-
-      // 5. Fetch verified tenant record
-      const { data: tenantData } = await (supabase.from('tenants') as any)
-        .select('*')
-        .eq('id', selectedCommunityId)
-        .maybeSingle();
-
-      if (tenantData) {
-        const typedTenant = tenantData as TenantRow;
-        setActiveTenantState(typedTenant);
-        // Persist valid verified preference
-        try {
-          if (typeof document !== 'undefined') {
-            document.cookie = `active_tenant_id=${typedTenant.id}; path=/; max-age=86400; SameSite=Lax`;
-            document.cookie = `active_community_id=${typedTenant.id}; path=/; max-age=86400; SameSite=Lax`;
-            document.cookie = `x-tenant-id=${typedTenant.id}; path=/; max-age=86400; SameSite=Lax`;
-          }
-        } catch { }
-      } else {
-        setActiveTenantState(null);
-        clearStaleWorkspaceStorage();
-      }
-    } catch (err: any) {
-      console.error('[AuthContext] Error in fetchProfileAndTenant:', err);
-      setMembershipStatus('error');
-      setMembershipError(err?.message || 'Unexpected membership error.');
-      // Keep session intact; do not wipe or clear storage on transient failure
-    }
+    inFlightFetchRef.current = { key: fetchKey, promise: run };
+    return run;
   }, [clearStaleWorkspaceStorage]);
 
   const refreshProfile = useCallback(async () => {
@@ -185,7 +216,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             fullName: user.user_metadata?.full_name || user.email?.split('@')[0] || 'Team Member',
             headline: user.user_metadata?.headline || 'Enterprise Member',
             role: user.user_metadata?.role || 'employee',
-            tenantId: activeTenant?.id || '',
+            tenantId: activeTenantIdRef.current || '',
             avatarUrl: user.user_metadata?.avatar_url,
             hasCompletedOnboarding: !!user.user_metadata?.has_completed_onboarding,
           },
@@ -195,9 +226,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSession(restoredSession);
       } else {
         // Unauthenticated - clean state completely
+        loadedUserIdRef.current = null;
         setSession(null);
         setProfile(null);
         setActiveTenantState(null);
+        activeTenantIdRef.current = null;
         setMembershipStatus('idle');
         setMembershipError(null);
         clearStaleWorkspaceStorage();
@@ -210,20 +243,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  }, [fetchProfileAndTenant, activeTenant?.id, clearStaleWorkspaceStorage]);
+  }, [fetchProfileAndTenant, clearStaleWorkspaceStorage]);
 
-  // Listen to workspace-changed events: REVALIDATE with database memberships rather than blindly adopting localStorage
+  // Listen to workspace-changed events: REVALIDATE with database memberships only when tenant actually changed
   useEffect(() => {
     const handleWorkspaceChanged = async (event?: Event) => {
       if (session?.user?.id) {
-        // Extract requested tenantId from CustomEvent detail if available, or cookie
         const customDetailId = (event as CustomEvent)?.detail?.tenantId;
         const cookieId = typeof document !== 'undefined'
           ? document.cookie.match(/active_tenant_id=([^;]+)/)?.[1]
           : undefined;
         const preferredTenantId = customDetailId !== undefined ? customDetailId : cookieId;
 
-        // Re-verify against live public.memberships table passing untrusted preference
+        if (preferredTenantId && activeTenantIdRef.current && preferredTenantId.toLowerCase() === activeTenantIdRef.current.toLowerCase()) {
+          return;
+        }
+
         await fetchProfileAndTenant(session.user.id, preferredTenantId || undefined);
       }
     };
@@ -237,19 +272,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const { data: authListener } = supabase.auth.onAuthStateChange(async (event, newSession) => {
       if (event === 'SIGNED_OUT' || !newSession?.user) {
+        loadedUserIdRef.current = null;
         setSession(null);
         setProfile(null);
         setActiveTenantState(null);
+        activeTenantIdRef.current = null;
         setMembershipStatus('idle');
         setMembershipError(null);
         clearStaleWorkspaceStorage();
       } else if (newSession?.user) {
         const user = newSession.user;
-        const cookieTenant = typeof document !== 'undefined' 
-          ? document.cookie.match(/active_tenant_id=([^;]+)/)?.[1]
-          : undefined;
 
-        await fetchProfileAndTenant(user.id, cookieTenant);
+        // Avoid redundant profile/membership/tenant queries on routine TOKEN_REFRESHED
+        // when the user's profile and active tenant are already loaded.
+        const shouldFetchProfile =
+          event !== 'TOKEN_REFRESHED' &&
+          (event === 'USER_UPDATED' || loadedUserIdRef.current !== user.id);
+
+        if (shouldFetchProfile) {
+          const cookieTenant = typeof document !== 'undefined'
+            ? document.cookie.match(/active_tenant_id=([^;]+)/)?.[1]
+            : undefined;
+          await fetchProfileAndTenant(user.id, cookieTenant);
+        }
 
         const formatted: UserSession = {
           user: {
@@ -258,7 +303,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             fullName: user.user_metadata?.full_name || user.email?.split('@')[0] || 'Team Member',
             headline: user.user_metadata?.headline || 'Enterprise Member',
             role: user.user_metadata?.role || 'employee',
-            tenantId: activeTenant?.id || '',
+            tenantId: activeTenantIdRef.current || '',
             avatarUrl: user.user_metadata?.avatar_url,
             hasCompletedOnboarding: !!user.user_metadata?.has_completed_onboarding,
           },
@@ -272,7 +317,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       authListener.subscription.unsubscribe();
     };
-  }, [refreshSession, fetchProfileAndTenant, activeTenant?.id, clearStaleWorkspaceStorage]);
+  }, [refreshSession, fetchProfileAndTenant, clearStaleWorkspaceStorage]);
 
   const signOut = async () => {
     await supabase.auth.signOut();

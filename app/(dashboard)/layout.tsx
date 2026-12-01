@@ -82,7 +82,7 @@ export default function DashboardLayout({
     return () => {
       isSubscribed = false;
     };
-  }, [activeTenant?.id, profile?.role]);
+  }, [activeTenant?.id, resolvedRole]);
 
   if (loading) {
     return (

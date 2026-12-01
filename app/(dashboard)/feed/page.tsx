@@ -21,6 +21,9 @@ export default function FeedDashboardPage() {
   const hasMembership = Boolean(verifiedWorkspace?.id);
 
   useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+
     async function loadFeed() {
       if (!verifiedWorkspace?.id) {
         setPosts([]);
@@ -31,15 +34,26 @@ export default function FeedDashboardPage() {
       try {
         setLoading(true);
         api.setTenantId(verifiedWorkspace.id);
-        const data = await api.getPosts('all');
-        setPosts(data || []);
+        const data = await api.getPosts('all', controller.signal);
+        if (!cancelled) {
+          setPosts(data || []);
+        }
       } catch {
-        setPosts([]);
+        if (!cancelled) {
+          setPosts([]);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     }
     loadFeed();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, [verifiedWorkspace?.id]);
 
   // Real-time Feed event subscription (cross-user post creation, edits, deletion, likes, comments)

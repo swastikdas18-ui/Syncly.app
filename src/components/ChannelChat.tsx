@@ -84,8 +84,9 @@ export const ChannelChat: React.FC<ChannelChatProps> = ({
   // Fetch messages when channel or tenant changes
   useEffect(() => {
     let isSubscribed = true;
+    const controller = new AbortController();
     if (activeChannelId) {
-      api.getMessages(activeChannelId).then((data) => {
+      api.getMessages(activeChannelId, controller.signal).then((data) => {
         if (isSubscribed) {
           setMessages(data.map((message) => ({ ...message, mediaUrls: normalizeMediaUrls(message.mediaUrls) })));
           scrollToBottom();
@@ -94,6 +95,7 @@ export const ChannelChat: React.FC<ChannelChatProps> = ({
     }
     return () => {
       isSubscribed = false;
+      controller.abort();
     };
   }, [activeChannelId, activeTenant?.id]);
 

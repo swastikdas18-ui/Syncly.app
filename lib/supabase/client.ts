@@ -1,15 +1,9 @@
-import { createBrowserClient } from '@supabase/ssr';
-import type { Database } from '@/types/database.ts';
-import { getSupabaseConfig } from '@/lib/supabase/config.ts';
+import { supabase } from '@/lib/supabase.ts';
 
 /**
- * Creates a browser-side Supabase client using @supabase/ssr.
- * Persists session cookies in browser storage aligned with SSR standards.
+ * Returns the singleton browser-side Supabase client.
+ * Ensures only one GoTrue/Realtime client instance exists per browser runtime.
  */
 export function createClient() {
-  const { url, anonKey } = getSupabaseConfig();
-  return createBrowserClient<Database>(
-    url,
-    anonKey
-  );
+  return supabase;
 }

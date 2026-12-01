@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { Tenant, PresenceUser } from '@/src/types.ts';
 import { api } from '@/src/lib/api.ts';
 import { supabase } from '@/lib/supabase.ts';
+import { useAuth } from '@/lib/context/AuthContext.tsx';
 
 export interface JoinedCommunity extends Tenant {
   userRole?: string;
@@ -35,6 +36,8 @@ const WorkspaceContext = createContext<WorkspaceContextType | undefined>(undefin
 export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialCommunityId?: string }> = ({
   children,
 }) => {
+  const { session, loading: authLoading } = useAuth();
+  const authUserId = session?.user?.id || null;
   const [isMounted, setIsMounted] = useState<boolean>(false);
   const [allCommunities, setAllCommunities] = useState<Tenant[]>([]);
   const [joinedCommunities, setJoinedCommunities] = useState<JoinedCommunity[]>([]);
@@ -77,9 +80,15 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialCom
   // Keep a ref to the latest active community to support rollback on failure
   const activeCommunityRef = useRef<JoinedCommunity | null>(null);
   activeCommunityRef.current = activeCommunity;
+  const inFlightMembershipsRef = useRef<Promise<void> | null>(null);
+  const lastFetchedUserIdRef = useRef<string | null>(null);
 
   // Sync cookies & API client tenantId with verified active community
   const syncActiveCommunity = useCallback((comm: JoinedCommunity | null) => {
+    const prevId = activeCommunityRef.current?.id || null;
+    const nextId = comm?.id || null;
+    const idChanged = prevId !== nextId;
+
     setActiveCommunity(comm);
     activeCommunityRef.current = comm;
 
@@ -96,7 +105,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialCom
         document.cookie = `active_community_id=; path=/; max-age=0; SameSite=Lax`;
         document.cookie = `x-tenant-id=; path=/; max-age=0; SameSite=Lax`;
         document.cookie = `syncly_role=; path=/; max-age=0; SameSite=Lax`;
-        window.dispatchEvent(new CustomEvent('workspace-changed', { detail: { tenantId: null } }));
+        if (idChanged) {
+          window.dispatchEvent(new CustomEvent('workspace-changed', { detail: { tenantId: null } }));
+        }
       }
       return;
     }
@@ -123,15 +134,30 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialCom
       if (comm.userRole) {
         document.cookie = `syncly_role=${comm.userRole}; path=/; max-age=86400; SameSite=Lax`;
       }
-      window.dispatchEvent(new CustomEvent('workspace-changed', { detail: { tenantId: comm.id } }));
+      if (idChanged) {
+        window.dispatchEvent(new CustomEvent('workspace-changed', { detail: { tenantId: comm.id } }));
+      }
     }
   }, []);
 
   const refreshMemberships = useCallback(async () => {
-    // Only attempt data fetch if user session actually exists
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.user) {
+    if (inFlightMembershipsRef.current) {
+      return inFlightMembershipsRef.current;
+    }
+
+    const run = (async () => {
+      // Only attempt data fetch if user session actually exists
+      let currentUserId = authUserId;
+      if (!currentUserId) {
+        try {
+          const { data: { session: sbSession } } = await supabase.auth.getSession();
+          currentUserId = sbSession?.user?.id || null;
+        } catch {
+          currentUserId = null;
+        }
+      }
+
+      if (!currentUserId) {
         setJoinedCommunities([]);
         syncActiveCommunity(null);
         setAllCommunities([]);
@@ -139,38 +165,24 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialCom
         setMembershipError(null);
         return;
       }
-    } catch {
-      setJoinedCommunities([]);
-      syncActiveCommunity(null);
-      setAllCommunities([]);
-      setMembershipStatus('idle');
+
+      setIsLoading(true);
+      setMembershipStatus('loading');
       setMembershipError(null);
-      return;
-    }
 
-    setIsLoading(true);
-    setMembershipStatus('loading');
-    setMembershipError(null);
+      try {
+        const [tenantsRes, memResult] = await Promise.all([
+          api.getTenants(),
+          api.getMemberships(),
+        ]);
 
-    try {
-      const [tenantsRes, memResult] = await Promise.all([
-        api.getTenants(),
-        api.getMemberships(),
-      ]);
+        if (tenantsRes && tenantsRes.length > 0) {
+          setAllCommunities(tenantsRes);
+        }
 
-      if (tenantsRes && tenantsRes.length > 0) {
-        setAllCommunities(tenantsRes);
-      }
-
-      // If the server endpoint reports an empty/error result, re-check the caller's own
-      // memberships directly through the authenticated browser client. RLS still limits
-      // this query to memberships visible to the signed-in user.
-      let resolvedMembershipResult = memResult;
-      if (memResult.status === 'empty' || memResult.status === 'error') {
-        try {
-          const { data: { session: currentSession } } = await supabase.auth.getSession();
-          const currentUserId = currentSession?.user?.id;
-          if (currentUserId) {
+        let resolvedMembershipResult = memResult;
+        if (memResult.status === 'empty' || memResult.status === 'error') {
+          try {
             const { data: directMemberships, error: directMembershipError } = await supabase
               .from('memberships')
               .select('id, user_id, community_id, role, joined_at')
@@ -186,89 +198,92 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialCom
             } else {
               console.warn('[WorkspaceContext] Direct membership fallback failed:', directMembershipError);
             }
+          } catch (fallbackError) {
+            console.warn('[WorkspaceContext] Direct membership fallback threw:', fallbackError);
           }
-        } catch (fallbackError) {
-          console.warn('[WorkspaceContext] Direct membership fallback threw:', fallbackError);
         }
-      }
 
-      // Handle structured membership result
-      if (resolvedMembershipResult.status === 'success') {
-        const enrichedJoined: JoinedCommunity[] = resolvedMembershipResult.data.map((m: any) => ({
-          ...(m.community || tenantsRes.find((t: any) => t.id === (m.community_id || m.communityId)) || {
+        if (resolvedMembershipResult.status === 'success') {
+          const enrichedJoined: JoinedCommunity[] = resolvedMembershipResult.data.map((m: any) => ({
+            ...(m.community || tenantsRes.find((t: any) => t.id === (m.community_id || m.communityId)) || {
+              id: m.community_id || m.communityId,
+              name: 'Workspace',
+              slug: 'workspace',
+            }),
             id: m.community_id || m.communityId,
-            name: 'Workspace',
-            slug: 'workspace',
-          }),
-          id: m.community_id || m.communityId,
-          userRole: m.role || 'member',
-          isMember: true,
-        }));
-        setJoinedCommunities(enrichedJoined);
-        setMembershipStatus('success');
+            userRole: m.role || 'member',
+            isMember: true,
+          }));
+          setJoinedCommunities(enrichedJoined);
+          setMembershipStatus('success');
 
-        // Update active community: only select from verified active memberships
-        const currentActiveId = activeCommunityRef.current?.id;
-        const matchingVerified = currentActiveId 
-          ? enrichedJoined.find((c) => c.id === currentActiveId) 
-          : null;
+          const currentActiveId = activeCommunityRef.current?.id;
+          const matchingVerified = currentActiveId
+            ? enrichedJoined.find((c) => c.id === currentActiveId)
+            : null;
 
-        if (matchingVerified) {
-          syncActiveCommunity(matchingVerified);
+          if (matchingVerified) {
+            syncActiveCommunity(matchingVerified);
+          } else {
+            syncActiveCommunity(enrichedJoined[0] || null);
+          }
+        } else if (resolvedMembershipResult.status === 'empty') {
+          setJoinedCommunities([]);
+          setMembershipStatus('empty');
+          syncActiveCommunity(null);
+        } else if (resolvedMembershipResult.status === 'unauthorized') {
+          setJoinedCommunities([]);
+          setMembershipStatus('unauthorized');
+          setMembershipError(resolvedMembershipResult.error || 'Authentication required.');
+          syncActiveCommunity(null);
+        } else if (resolvedMembershipResult.status === 'forbidden') {
+          setJoinedCommunities([]);
+          setMembershipStatus('forbidden');
+          setMembershipError(resolvedMembershipResult.error || 'Access forbidden.');
+          syncActiveCommunity(null);
         } else {
-          // If no previous active or previous active is no longer a verified membership, select first verified
-          syncActiveCommunity(enrichedJoined[0] || null);
+          setMembershipStatus('error');
+          setMembershipError(resolvedMembershipResult.error || 'Failed to load memberships.');
         }
-      } else if (resolvedMembershipResult.status === 'empty') {
-        // Authenticated user holds 0 memberships (legitimate empty state)
-        setJoinedCommunities([]);
-        setMembershipStatus('empty');
-        syncActiveCommunity(null);
-      } else if (resolvedMembershipResult.status === 'unauthorized') {
-        setJoinedCommunities([]);
-        setMembershipStatus('unauthorized');
-        setMembershipError(resolvedMembershipResult.error || 'Authentication required.');
-        syncActiveCommunity(null);
-      } else if (resolvedMembershipResult.status === 'forbidden') {
-        setJoinedCommunities([]);
-        setMembershipStatus('forbidden');
-        setMembershipError(resolvedMembershipResult.error || 'Access forbidden.');
-        syncActiveCommunity(null);
-      } else {
-        // Error state: server or network failure (DO NOT treat as empty / zero memberships)
+      } catch (err: any) {
         setMembershipStatus('error');
-        setMembershipError(resolvedMembershipResult.error || 'Failed to load memberships.');
-        // Do not overwrite previous active workspace with empty state on temporary error
+        setMembershipError(err?.message || 'Unexpected membership error.');
+      } finally {
+        setIsLoading(false);
+        inFlightMembershipsRef.current = null;
       }
-    } catch (err: any) {
-      setMembershipStatus('error');
-      setMembershipError(err?.message || 'Unexpected membership error.');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [syncActiveCommunity]);
+    })();
+
+    inFlightMembershipsRef.current = run;
+    return run;
+  }, [authUserId, syncActiveCommunity]);
 
   useEffect(() => {
     setIsMounted(true);
-    refreshMemberships();
+  }, []);
 
-    // Synchronize workspace memberships with Supabase Auth lifecycle events
-    const { data: authListener } = supabase.auth.onAuthStateChange(async (event) => {
-      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-        await refreshMemberships();
-      } else if (event === 'SIGNED_OUT') {
-        setJoinedCommunities([]);
-        setAllCommunities([]);
-        setMembershipStatus('idle');
-        setMembershipError(null);
-        syncActiveCommunity(null);
-      }
-    });
+  // Synchronize workspace memberships strictly from AuthContext user lifecycle
+  // (avoids registering a duplicate supabase.auth.onAuthStateChange listener and avoids refetching on TOKEN_REFRESHED).
+  useEffect(() => {
+    if (authLoading) return;
 
-    return () => {
-      authListener.subscription.unsubscribe();
-    };
-  }, [refreshMemberships, syncActiveCommunity]);
+    if (!authUserId) {
+      lastFetchedUserIdRef.current = null;
+      setJoinedCommunities([]);
+      setAllCommunities([]);
+      setMembershipStatus('idle');
+      setMembershipError(null);
+      syncActiveCommunity(null);
+      return;
+    }
+
+    if (lastFetchedUserIdRef.current === authUserId) {
+      return;
+    }
+
+    lastFetchedUserIdRef.current = authUserId;
+    void refreshMemberships();
+  }, [authLoading, authUserId, refreshMemberships, syncActiveCommunity]);
 
   // Maintain a private Realtime Presence channel for the entire active workspace,
   // not just while the user is viewing the Chat page.
@@ -407,7 +422,32 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialCom
       }
       setLivePresence({});
     };
-  }, [activeCommunity?.id, activeCommunity?.userRole]);
+  }, [activeCommunity?.id, authUserId]);
+
+  // Pause presence tracking when the tab is hidden and resume when visible
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+
+    const handleVisibilityChange = () => {
+      const channel = presenceChannelRef.current;
+      const base = presenceBaseRef.current;
+      if (!channel || !base || !presenceConnectedRef.current) return;
+
+      if (document.visibilityState === 'hidden') {
+        void channel.untrack().catch(() => {});
+      } else {
+        void channel.track({
+          ...base,
+          status: myPresenceStatus,
+          currentChannelId: myPresenceChannelName,
+          lastSeen: new Date().toISOString(),
+        }).catch(() => {});
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [myPresenceStatus, myPresenceChannelName]);
 
   // Publish presence after the subscription is ready, and update it when the
   // user changes their status or moves between chat channels.
@@ -469,9 +509,6 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialCom
       // 3. Server confirmed: synchronize active community state
       syncActiveCommunity(verifiedTarget);
 
-      // 4. Revalidate memberships from authoritative source
-      await refreshMemberships();
-
       return { success: true };
     } catch (err: any) {
       console.error('[WorkspaceContext] Workspace switch failed, restoring previous state:', err);
@@ -482,7 +519,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; initialCom
         error: err?.message || 'Workspace switch failed.',
       };
     }
-  }, [joinedCommunities, syncActiveCommunity, refreshMemberships]);
+  }, [joinedCommunities, syncActiveCommunity]);
 
   const joinCommunity = useCallback(async (communityId: string, options?: { message?: string }) => {
     const res = await api.joinCommunity(communityId, options || {});

@@ -55,19 +55,30 @@ export const ExploreCommunitiesView: React.FC<ExploreCommunitiesViewProps> = ({
   const userName = currentSession?.user?.fullName || '';
   const detectedDomain = userEmail.includes('@') ? userEmail.split('@')[1] : '';
 
-  const loadCommunities = async () => {
+  const loadCommunities = async (signal?: AbortSignal) => {
     setIsLoading(true);
-    const res = await api.exploreCommunities(searchTerm, userEmail);
-    setCommunities(res.data);
-    setCallerDomain(res.callerDomain || detectedDomain);
-    setIsLoading(false);
+    try {
+      const res = await api.exploreCommunities(searchTerm, userEmail, undefined, signal);
+      setCommunities(res.data);
+      setCallerDomain(res.callerDomain || detectedDomain);
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
+    } finally {
+      if (!signal?.aborted) {
+        setIsLoading(false);
+      }
+    }
   };
 
   useEffect(() => {
+    const controller = new AbortController();
     const timer = setTimeout(() => {
-      loadCommunities();
-    }, 200);
-    return () => clearTimeout(timer);
+      void loadCommunities(controller.signal);
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [searchTerm, userEmail]);
 
   // Handle Instant Join

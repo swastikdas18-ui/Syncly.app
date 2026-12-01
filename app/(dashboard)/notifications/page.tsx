@@ -46,10 +46,14 @@ export default function NotificationsPage() {
 
   React.useEffect(() => {
     let isMounted = true;
+    const controller = new AbortController();
     async function loadNotifications() {
       try {
         setIsLoading(true);
-        const res = await fetch('/api/notifications', { credentials: 'include' });
+        const res = await fetch('/api/notifications', {
+          credentials: 'include',
+          signal: controller.signal,
+        });
         if (res.ok) {
           const json = await res.json();
           if (isMounted) {
@@ -63,14 +67,19 @@ export default function NotificationsPage() {
             });
           }
         }
-      } catch (err) {
-        console.warn('Failed to load notifications:', err);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          console.warn('Failed to load notifications:', err);
+        }
       } finally {
         if (isMounted) setIsLoading(false);
       }
     }
     loadNotifications();
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
   }, [activeTenant?.id]);
 
   // Real-time notification subscription

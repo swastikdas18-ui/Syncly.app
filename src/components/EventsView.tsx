@@ -28,12 +28,14 @@ export function EventsView({ currentTenant }: EventsViewProps) {
 
   useEffect(() => {
     let isSubscribed = true;
+    const controller = new AbortController();
     setIsLoading(true);
 
     fetch('/api/events', {
       headers: {
         'x-tenant-id': currentTenant.id,
       },
+      signal: controller.signal,
     })
       .then((res) => res.json())
       .then((payload) => {
@@ -42,8 +44,8 @@ export function EventsView({ currentTenant }: EventsViewProps) {
           setIsLoading(false);
         }
       })
-      .catch(() => {
-        if (isSubscribed) {
+      .catch((err) => {
+        if (isSubscribed && err?.name !== 'AbortError') {
           setEvents([]);
           setIsLoading(false);
         }
@@ -51,6 +53,7 @@ export function EventsView({ currentTenant }: EventsViewProps) {
 
     return () => {
       isSubscribed = false;
+      controller.abort();
     };
   }, [currentTenant.id]);
 
